@@ -1,0 +1,11 @@
+PASS system and balance identity, 200 random states, tolerance 1e-28 max residual 2.74e-34
+inner c(s0) ['3.48244414011', '3.4923340128', '3.49734426576'] extrapolated 3.50239806 s at clip 1.7560935
+log K_inf from inner orbit -3.5219501  K_inf 0.02954177
+S 64 log[k_c S^(9/8) e^(-3S/2)] -3.54715357
+S 128 log[k_c S^(9/8) e^(-3S/2)] -3.53440009
+S 256 log[k_c S^(9/8) e^(-3S/2)] -3.52813946
+S 512 log[k_c S^(9/8) e^(-3S/2)] -3.52503686
+PASS gap to the limit halves when S doubles (ratio in 1.9..2.1) 2.0244 2.0115 2.0051
+PASS Richardson value 2v(512)-v(256) against universal orbit, tolerance 2e-4 -3.5219343
+PASS explicit bounds of part (a), 40 cases 
+PASS difference in part (b) lies in (-3.8, 3.2), the range quoted in Section 8 range -3.7583 .. 3.1328

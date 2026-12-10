@@ -1,0 +1,7 @@
+python 3.11.14, optimize flag 0, Darwin arm64, mode full
+certificates       PASS               621 s   14 of 14 bounds certified
+threshold_orbit    PASS                 4 s   8/729<=kc(0)<=1/27: True
+price_law_checks   PASS                69 s   PASS difference in part (b) lies in (-3.8, 3.2), the range quoted in Section 8 range -3.7583 .. 3.1328
+paper_numbers      PASS               112 s   ALL PASSED
+make_figures       PASS                22 s   wrote figure1.pdf and figure2.pdf
+ALL CHECKS PASSED

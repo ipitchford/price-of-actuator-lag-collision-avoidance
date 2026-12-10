@@ -1,0 +1,170 @@
+{
+ "schemaVersion": "1.0",
+ "provenance": "Compiled 10 December 2026 for 0.1.0-candidate from the dated literature notes of 10 December 2026, references.bib, REVIEW.md and the paper. It records scrutiny performed, not historical priority. The search was limited: the potential-field literature of 1984 to 1995, beyond Khatib, and literature in other languages were not examined.",
+ "contributionMap": [
+  {
+   "claim": "Technique: deciding protection at arbitrarily high speed by a weighted integral (moment) of the singular force",
+   "unit": "method",
+   "paperLocation": "Sections 3.2 and 3.3, Appendix A",
+   "searches": [
+    {
+     "date": "2026-12-10",
+     "corpus": "Web and arXiv searches; Semantic Scholar",
+     "query": "quenching for Volterra integral equations; critical exponents of singular interactions"
+    }
+   ],
+   "closestPriorWork": "Yang and Brunner 2014, Theorems 3.6 and 3.7; Carrillo, Choi, Mucha and Peszek 2017 (a critical singularity exponent by a different mechanism)",
+   "verdict": "partially-known-cited",
+   "verdictNote": "the form of criterion is known for Volterra quenching and is credited; no priority claim"
+  },
+  {
+   "claim": "Classification of the force limit needed by number of response stages, through a weighted integral of the force",
+   "unit": "statement",
+   "paperLocation": "Proposition 3.1, Theorem 3.2",
+   "searches": [
+    {
+     "date": "2026-12-10",
+     "corpus": "Web and arXiv searches",
+     "query": "control barrier functions with input delay or actuator lag; singular perturbation and safety; potential fields with bounded force; critical exponents of singular interactions; quenching for Volterra equations"
+    },
+    {
+     "date": "2026-12-10",
+     "corpus": "Crossref, arXiv and publisher records",
+     "query": "bibliographic check of the cited works"
+    }
+   ],
+   "closestPriorWork": "Yang and Brunner 2014, Theorems 3.6 and 3.7 (a weighted integral of the same form for quenching, with the opposite sign of feedback)",
+   "verdict": "partially-known-cited",
+   "verdictNote": "the form of criterion is credited; clipped forces, contact and the sharp constants are treated here; no priority claim"
+  },
+  {
+   "claim": "Threshold curve k_c(S), its price law for large S, and the V^-4 requirement on an omitted stage",
+   "unit": "statement",
+   "paperLocation": "Theorems 4.1 and 6.1, Corollaries 7.1 and 7.2",
+   "searches": [
+    {
+     "date": "2026-12-10",
+     "corpus": "Web and arXiv searches",
+     "query": "control barrier functions with input delay or actuator lag; singular perturbation and safety; potential fields with bounded force; critical exponents of singular interactions; quenching for Volterra equations"
+    },
+    {
+     "date": "2026-12-10",
+     "corpus": "Crossref, arXiv and publisher records",
+     "query": "bibliographic check of the cited works"
+    }
+   ],
+   "closestPriorWork": "Di Gregorio, Carnevale and Notarstefano 2026; Krishnamurthy and Khorrami 2026 (fast enough dynamics preserve safety on a fixed operating set)",
+   "verdict": "new-in-bounded-search",
+   "verdictNote": "search of limited scope, not proof of novelty; dimensional reasoning already suggests the V^-4 scale, as the paper says"
+  },
+  {
+   "claim": "A ramp command needs only a polynomial limit",
+   "unit": "statement",
+   "paperLocation": "Proposition 3.5",
+   "searches": [
+    {
+     "date": "2026-12-10",
+     "corpus": "Web and arXiv searches",
+     "query": "control barrier functions with input delay or actuator lag; singular perturbation and safety; potential fields with bounded force; critical exponents of singular interactions; quenching for Volterra equations"
+    },
+    {
+     "date": "2026-12-10",
+     "corpus": "Crossref, arXiv and publisher records",
+     "query": "bibliographic check of the cited works"
+    }
+   ],
+   "closestPriorWork": "Chen, Molnar and Orosz 2026 (feedback of the lag state keeps safety under the same input bounds, for linear systems)",
+   "verdict": "new-in-bounded-search",
+   "verdictNote": "search of limited scope; not a comparison of tuned controllers"
+  }
+ ],
+ "sourcesReadInFull": [
+  {
+   "citation": "Yang and Brunner (2014), Quenching analysis for nonlinear Volterra integral equations",
+   "usedFor": "the weighted-integral form of criterion",
+   "readWhat": "Theorems 3.6 and 3.7 with their proofs",
+   "evidenceLocator": "https://online.watsci.org/contents2014/v21n6a.html",
+   "date": "2026-12-10"
+  },
+  {
+   "citation": "Khatib (1986), Real-time obstacle avoidance for manipulators and mobile robots",
+   "usedFor": "the repulsive potential and force; advice on choosing the range",
+   "readWhat": "pp. 92-95, equations (17), (18) and (20)",
+   "evidenceLocator": "https://doi.org/10.1177/027836498600500106",
+   "date": "2026-12-10"
+  },
+  {
+   "citation": "Chen, Molnar and Orosz (2026), Lag-compensating control barrier functions",
+   "usedFor": "comparison with feedback of the lag state",
+   "readWhat": "abstract, Sections I to III (opening) and conclusion",
+   "evidenceLocator": "https://websites.umich.edu/~orosz/articles/2026_ACC_Chen_Molnar_Orosz.pdf",
+   "date": "2026-12-10"
+  },
+  {
+   "citation": "Di Gregorio, Carnevale and Notarstefano (2026), Singular perturbations for control systems safety",
+   "usedFor": "safety of reduced models on a fixed set",
+   "readWhat": "Assumptions 2 and 3, Theorem 1 and discussion",
+   "evidenceLocator": "https://arxiv.org/abs/2611.01266",
+   "date": "2026-12-10"
+  },
+  {
+   "citation": "Krishnamurthy and Khorrami (2026), Adaptive control barrier functions for nonlinear singularly perturbed systems",
+   "usedFor": "compactness and margin assumptions",
+   "readWhat": "Sections I to III, up to the start of the slow-safety proof",
+   "evidenceLocator": "https://arxiv.org/abs/2611.34866",
+   "date": "2026-12-10"
+  }
+ ],
+ "limitationTriage": [
+  {
+   "limitation": "Certified thresholds only at seven values of S, for the limiting encounter",
+   "closingQuestion": "What are certified finite thresholds over ranges of physical parameters?",
+   "triedOrSearched": "interval bounds at seven points; computed finite thresholds in Tables 3 and 4",
+   "estimatedCost": "weeks",
+   "decision": "OPEN",
+   "cheap": false,
+   "reasonOpen": "listed in Section 10"
+  },
+  {
+   "limitation": "The constant K is computed, not certified",
+   "closingQuestion": "Can K be enclosed rigorously?",
+   "triedOrSearched": "two numerical routes agree",
+   "estimatedCost": "weeks",
+   "decision": "OPEN",
+   "cheap": false,
+   "reasonOpen": "stated in Section 6"
+  },
+  {
+   "limitation": "Threshold curve for one force law and one omitted stage",
+   "closingQuestion": "What is the law for other force exponents and more omitted stages?",
+   "triedOrSearched": "classification and contact test hold for general exponents",
+   "estimatedCost": "research problem",
+   "decision": "OPEN",
+   "cheap": false,
+   "reasonOpen": "listed in Section 10"
+  },
+  {
+   "limitation": "Best position-only command",
+   "closingQuestion": "What is the smallest limit among commands that depend on position only?",
+   "triedOrSearched": "the ramp, with an explicit sufficient limit",
+   "estimatedCost": "research problem",
+   "decision": "OPEN",
+   "cheap": false,
+   "reasonOpen": "listed in Section 10"
+  }
+ ],
+ "extensionScout": {
+  "by": "internal AI-assisted review (five-role review, verification review, proof audits, lead)",
+  "date": "2026-12-10",
+  "proposals": [
+   "price law for large S, uniform over finite speeds and ranges",
+   "a command that uses its force earlier",
+   "certified thresholds over ranges of parameters"
+  ],
+  "actions": [
+   "Theorem 6.1 proved and audited",
+   "Proposition 3.5 proved",
+   "stated as open (Section 10)"
+  ]
+ }
+}

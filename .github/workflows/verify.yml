@@ -1,0 +1,60 @@
+name: verify
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Digests
+        run: sha256sum -c SHA256SUMS
+      - name: Packages (the versions of the release replay)
+        run: python -m pip install mpmath==1.4.1 gmpy2==2.3.2 scipy==1.18.1 numpy==2.5.5 matplotlib==3.11.2
+      - name: Every check under -O, except the two slow S = 8 bounds (replayed locally, see REPLAY_RECEIPT.md)
+        run: |
+          mkdir work && cp -R code manuscript.tex work/
+          cd work/code && python -B -O run_all.py --quick --workers 4
+      - name: Certified statements and thresholds equal the recorded ones
+        run: |
+          python -B - <<'EOF'
+          import re, sys
+          from pathlib import Path
+          rec, new = Path('code/results'), Path('work/code/results')
+          def bounds(d):
+              return {m.group(1) for m in re.finditer(r'(?m)^(PASS S=\S+: k_c [<>] \S+)', (d / 'certificates.txt').read_text())}
+          a, b = bounds(rec), bounds(new)
+          slow = {x for x in a if x.startswith('PASS S=8:')}
+          if len(a) != 14 or len(slow) != 2 or b != a - slow: sys.exit(f'certified bounds differ: {a ^ b}')
+          def orbit(d):
+              return {s: float(k) for s, k in re.findall(r'(?m)^S=(\S+): k_c=(\S+) in certified .*: True$', (d / 'threshold_orbit.txt').read_text())}
+          a, b = orbit(rec), orbit(new)
+          if len(a) != 7 or a.keys() != b.keys() or any(abs(a[s] - b[s]) > 1e-9 * a[s] for s in a): sys.exit(f'thresholds differ: {a} {b}')
+          print('12 certified bounds and 7 computed thresholds reproduced')
+          EOF
+      - name: Negative controls (two false bounds at S = 0 must be refused)
+        working-directory: code
+        run: |
+          python -B -O - <<'EOF'
+          import sys
+          sys.path.insert(0, '.')
+          from certificates import job, FINE
+          for k, lower in (('0.0220', True), ('0.0210', False)):
+              try:
+                  job('0', k, lower, 256, FINE)
+              except RuntimeError as e:
+                  if not str(e).startswith('no conclusion'): raise
+                  print('refused:', e)
+              else:
+                  sys.exit('control did not fire')
+          EOF

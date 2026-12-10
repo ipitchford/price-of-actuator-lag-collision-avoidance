@@ -1,0 +1,76 @@
+{
+ "title": "The price of actuator lag in repulsive collision avoidance",
+ "upload_type": "publication",
+ "publication_type": "preprint",
+ "description": "<p><strong>Unrefereed research candidate.</strong> If a robot must approach faster and its force limit is raised to match, how good must the actuator model be?</p><p><strong>Context.</strong> A common way to keep a robot off a wall is to push it back with a force that grows as the gap closes, up to a limit. Real actuators respond with a delay, and engineers usually leave the fastest parts of that response out of their models. The paper asks what happens when the robot must approach faster and the force limit is raised to match: how much force is needed, and how good must the actuator model be? It answers for one head-on approach to a plane wall, a fixed repulsion that grows like the inverse cube of the gap (Khatib's classical force), and an actuator made of first-order response stages. Here V is the approach speed, T1 and T2 are the response times of the modelled and the omitted stage, and kappa is the strength of the repulsion.</p><p><strong>Results.</strong> (1) Each response stage changes the kind of growth. The force limit needed is of order V^3 with no lag and V^9 with one stage, and grows exponentially in V^4 with two; with three or more stages no limit is enough above a certain speed (Theorem 3.2). (2) One number governs an omitted stage: S = T1 T2 V^4 / kappa. At high speed a single continuous increasing curve k_c(S) separates contact from safety, where k is the limit in units of T1^3 V^9 / kappa^2 (Theorem 4.1). (3) For large S, k_c(S) behaves like K S^(-9/8) e^(3S/2), and a version uniform over finite speeds and ranges joins the V^9 law to the exponential one (Theorem 6.1). The constant K, about 0.02954, is computed, not certified. (4) With a limit of order V^9, an omitted stage is tolerable only if T2 shrinks like V^(-4); at large S, ten times more force raises the tolerable S by only about 1.5 (Corollaries 7.1 and 7.2). (5) A command that rises linearly across the range (a ramp) needs a limit that is only polynomial in V and tolerates an omitted stage of order 1/V; an explicit sufficient limit is given (Proposition 3.5). (6) Seven values of k_c, at S = 0, 0.1, 0.5, 1, 2, 4 and 8, are enclosed by interval arithmetic (Table 2, Appendix E).</p><p><strong>Related work.</strong> The repulsive force is Khatib's (1986). That neglected actuator dynamics can defeat a safety argument is well established: see Seiler, Jankovic and Hellstrom (2022) and the barrier-function designs of Koga and Krstic (2023), Molnar, Kiss, Ames and Orosz (2023) and Chen, Molnar and Orosz (2026). Di Gregorio, Carnevale and Notarstefano (2026) and Krishnamurthy and Khorrami (2026) treat safety of systems with fast and slow parts on a fixed operating set. A weighted-integral criterion of the same form decides quenching for Volterra equations; it is credited to Yang and Brunner (2014), Theorems 3.6 and 3.7. No priority claim is made.</p><p><strong>Scope and assurance.</strong> The results are mathematical. They cover one head-on approach to a plane wall with exact sensing and no actuator memory on entry. No device is modelled and no hardware or field data are used; the worked example is illustrative and uses no measurements. The limiting curve can reject a design, but at moderate speed it cannot approve one. The ramp comparison is between two ways of using a force limit, not between tuned controllers. Force limits such as 10^18 in one example belong to a theoretical family. Assurance: Internal AI-assisted checking only: a five-role review of two earlier technical reports, now merged; two rounds of proof audit by a second AI system, of which the first ended before a full report and the second covered every theorem, proof and certificate program of the rewritten paper; a verification review; three separate computations of the thresholds; and a full clean replay at release. This is not peer review.</p><p><strong>Author and licences.</strong> Anonymous. Text, figures, recorded outputs and documentation: CC0-1.0. Code: MIT (may also be treated as CC0). No third-party code or data are included. Fonts embedded in the PDFs keep their own licences (GUST for Latin Modern, DejaVu; see licences/).</p>",
+ "creators": [
+  {
+   "name": "Anonymous"
+  }
+ ],
+ "access_right": "open",
+ "license": "cc-zero",
+ "version": "0.1.0-candidate",
+ "publication_date": "2026-12-10",
+ "doi": "10.5281/zenodo.25053154",
+ "keywords": [
+  "collision avoidance",
+  "artificial potential fields",
+  "actuator lag",
+  "input saturation",
+  "unmodelled dynamics",
+  "singular perturbation",
+  "control barrier functions",
+  "robot safety",
+  "interval arithmetic",
+  "asymptotic analysis"
+ ],
+ "notes": "Text, figures, recorded outputs and documentation CC0-1.0; code MIT; embedded fonts under their own licences (licences/).",
+ "related_identifiers": [
+  {
+   "identifier": "https://github.com/ipitchford/price-of-actuator-lag-collision-avoidance/tree/v0.1.0-candidate",
+   "relation": "isSupplementTo",
+   "scheme": "url"
+  },
+  {
+   "identifier": "https://evidencepress.org/releases/price-of-actuator-lag-collision-avoidance/",
+   "relation": "isDocumentedBy",
+   "scheme": "url"
+  },
+  {
+   "identifier": "10.1177/027836498600500106",
+   "relation": "references",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.1109/LCSYS.2021.3130782",
+   "relation": "references",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.1109/TAC.2023.3250514",
+   "relation": "references",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.1109/TCST.2022.3227451",
+   "relation": "references",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.1137/1.9781611971118",
+   "relation": "references",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.1109/IROS51168.2021.9636670",
+   "relation": "references",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.1016/j.nonrwa.2017.02.017",
+   "relation": "references",
+   "scheme": "doi"
+  }
+ ]
+}

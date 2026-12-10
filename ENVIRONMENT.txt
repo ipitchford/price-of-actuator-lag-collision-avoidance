@@ -1,0 +1,9 @@
+Release replay environment (10 December 2026)
+- CPython 3.12.11 (Clang 17.0.0), run through uv with --python 3.12
+- mpmath 1.4.1, gmpy2 2.3.2, scipy 1.18.1, numpy 2.5.5, matplotlib 3.11.2
+- macOS 27.2 on arm64 (Apple silicon)
+- Threads: OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=VECLIB_MAXIMUM_THREADS=1; 4 worker processes for the interval bounds
+- Flags: python -B -O, PYTHONOPTIMIZE=1, PYTHONDONTWRITEBYTECODE=1
+- PDF: latexmk -norc -pdf -no-shell-escape -halt-on-error manuscript.tex (pdfTeX with biber; TeX Live)
+Requirements to rerun: Python 3.10 or later and code/requirements.txt; the interval certificates need only the standard library.
+Continuous integration: ubuntu-latest, CPython 3.12, the same package versions; computed thresholds compared with relative tolerance 1e-9.

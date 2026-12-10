@@ -1,0 +1,8 @@
+S=0: k_c=0.02156941197222682 in certified (0.02145,0.0217): True
+S=0.1: k_c=0.02319457813423847 in certified (0.02305,0.02335): True
+S=0.5: k_c=0.03179016556609366 in certified (0.03158,0.032): True
+S=1: k_c=0.04984425232937135 in certified (0.04945,0.05025): True
+S=2: k_c=0.142526912596012 in certified (0.141,0.144): True
+S=4: k_c=1.642887282995697 in certified (1.61,1.68): True
+S=8: k_c=365.89255562477 in certified (340,390): True
+8/729<=kc(0)<=1/27: True

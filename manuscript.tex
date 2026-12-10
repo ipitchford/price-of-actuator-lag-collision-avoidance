@@ -1,0 +1,855 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[backend=biber,style=numeric-comp,sorting=nyt,maxbibnames=6,giveninits=true,doi=true,url=true,isbn=false]{biblatex}
+\addbibresource{references.bib}
+\usepackage{aliascnt}
+\usepackage[pdftitle={The price of actuator lag in repulsive collision avoidance},pdfauthor={Anonymous},colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage[capitalise,nameinlink]{cleveref}
+\numberwithin{equation}{section}
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newaliascnt{proposition}{theorem}\newtheorem{proposition}[proposition]{Proposition}\aliascntresetthe{proposition}
+\newaliascnt{lemma}{theorem}\newtheorem{lemma}[lemma]{Lemma}\aliascntresetthe{lemma}
+\newaliascnt{corollary}{theorem}\newtheorem{corollary}[corollary]{Corollary}\aliascntresetthe{corollary}
+\theoremstyle{definition}
+\newaliascnt{example}{theorem}\newtheorem{example}[example]{Example}\aliascntresetthe{example}
+\theoremstyle{remark}
+\newaliascnt{remark}{theorem}\newtheorem{remark}[remark]{Remark}\aliascntresetthe{remark}
+\crefname{equation}{}{}
+\crefname{appendix}{Appendix}{Appendices}\crefname{subappendix}{Appendix}{Appendices}
+\Crefname{equation}{Equation}{Equations}
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\kc}{k_{\mathrm c}}
+\newcommand{\kcf}{k_{\mathrm c}^{\delta,\eta}}
+\newcommand{\vhit}{v_{\mathrm{hit}}}
+\newcommand{\uhit}{u_{\mathrm{hit}}}
+\newcommand{\nuc}{\nu_{\mathrm c}}
+\newcommand{\breq}{b_{\mathrm{req}}}
+\newcommand{\Breq}{B_{\mathrm{req}}}
+\newcommand{\cT}{\mathcal T}
+\newcommand{\cA}{\mathcal A}
+
+\title{The price of actuator lag in repulsive collision avoidance}
+\author{Anonymous}
+\date{{\small Version 0.1.0-candidate. DOI \href{https://doi.org/10.5281/zenodo.25053154}{10.5281/zenodo.25053154}.}\vspace{-1.5\baselineskip}}
+\emergencystretch=2em
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A controller keeps a moving body away from a wall by commanding a repulsive force that grows as the gap closes, up to a limit. If the approach speed is raised and the force limit is raised with it, how much force is needed, and how well must the actuator be modelled? We answer this for one head-on approach, a fixed repulsion that grows like the inverse cube of the gap, and an actuator made of first-order response stages. With no lag the required limit grows as the cube of the speed $V$; with one response stage, as $V^9$; with two, exponentially in $V^4$; with three or more, no limit suffices above a certain speed. The passage from one stage to two is governed by $S=T_1T_2V^4/\kappa$, where $T_1,T_2$ are the response times and $\kappa$ is the strength of the repulsion. We prove that the required limit, in its natural unit $T_1^3V^9/\kappa^2$, is a continuous increasing function $\kc(S)$ in the high-speed limit, and that $\kc(S)\sim K_\infty S^{-9/8}e^{3S/2}$ for large $S$. A version of this law, uniform over finite speeds and ranges, joins the $V^9$ law to the exponential one. At a force limit of order $V^9$, a second stage can therefore be left out of the model only if $T_2$ shrinks like $V^{-4}$, and at large $S$ each further tenfold increase in force buys only about $1.5$ units of $S$. Seven values of $\kc$ are enclosed by interval arithmetic. A command that uses its force earlier, a linear ramp, needs only a polynomial limit and tolerates $T_2$ of order $1/V$. The results are mathematical; no device is modelled.
+\end{abstract}
+
+\setcounter{tocdepth}{1}
+{\small\tableofcontents}
+
+\section{Introduction}\label{sec:intro}
+
+\subsection{The question}
+Many collision-avoidance schemes push a robot away from an obstacle with a force derived from a repulsive potential. In Khatib's classical construction \cite{khatib1986} the potential is proportional to $(1/d-1/\ell)^2$, where $d$ is the gap and $\ell$ the distance at which the repulsion switches on. Near the wall its force grows like $1/d^3$, so on paper the barrier is infinitely high. Two facts of hardware intervene: the force is limited, and it does not arrive at once, because motors, drives and filters respond over a finite time.
+
+Suppose a working controller of this kind must now handle faster approaches. The simplest change is to keep the force law and raise the limit at which it is clipped. This paper asks two questions about that change.
+\begin{enumerate}[nosep]
+\item \emph{How much force?} How must the limit grow with the approach speed?
+\item \emph{How good a model?} Engineers leave fast response stages out of their models. How fast must an omitted stage be for the calculation to remain right as speed and force are raised together?
+\end{enumerate}
+
+\subsection{The answer in brief}
+The answer to the first question depends sharply on the number of response stages between command and force (\cref{sec:stages}):
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Response stages & Force limit needed at approach speed $V$\\
+\midrule
+none & of order $V^3$\\
+one & of order $V^9$\\
+two & grows like $\exp(\text{const}\cdot V^4)$\\
+three or more & above a certain speed, no finite limit is enough\\
+\bottomrule
+\end{tabular}
+\end{center}
+So adding one fast stage to the model changes the \emph{kind} of growth. Yet for any fixed speed and limit, unless the body exactly grazes the wall, a sufficiently fast stage does not change the outcome. The second question is how these two facts fit together.
+
+The reconciling quantity is $S=T_1T_2V^4/\kappa$. Here $T_1$ is the response time of the stage kept in the model, $T_2$ that of the omitted stage, and $\kappa$ the strength of the repulsion. It compares $T_2$ with $\kappa/(T_1V^4)$, the very short time the body spends in the thin layer near the wall where most of the braking happens. Measure the force limit in its natural unit $T_1^3V^9/\kappa^2$ and call the result $k$. At high speed there is a critical curve $\kc(S)$: below it the body hits the wall, above it the body turns back (\cref{sec:curve}). We prove that this curve obeys
+\[
+\kc(S)\sim K_\infty\,S^{-9/8}\,e^{3S/2}\qquad(S\to\infty)
+\]
+and that a similar estimate holds uniformly for finite speeds and ranges (\cref{sec:price}). The $V^9$ law is the part of this picture with bounded $S$; the exponential law is the part with fixed $T_2$.
+
+For a designer the consequences are as follows (\cref{sec:consequences}).
+\begin{itemize}[nosep]
+\item If the force limit is kept at order $V^9$, an omitted stage is harmless only if $T_2$ shrinks like $V^{-4}$. Comparing $T_2$ with $T_1$, or with the time taken to cross the whole range, is not enough.
+\item Extra force is a poor substitute for a faster actuator: at large $S$ each factor of ten in force raises the tolerable $S$ by only $\tfrac23\ln10\approx1.5$.
+\item The penalty belongs to this way of scaling the controller, not to lag as such. A command that rises linearly across the range, with the same actuator, needs a limit that is only polynomial in $V$, and it tolerates an omitted stage of order $1/V$ (\cref{prop:ramp}).
+\end{itemize}
+
+\subsection{What was known, and what is added}
+That neglected actuator dynamics can defeat a safety argument is well established. Seiler, Jankovic and Hellstrom \cite{seiler2022} show a violation caused by an unmodelled input delay, note that first-order lag causes similar problems, and design robust control barrier functions. Barrier-function designs that take account of actuator dynamics, lag or delay include \cite{koga2023,molnar2023,chen2026}. Potential fields of the kind studied here can themselves be read as a special case of control barrier functions \cite{singletary2021}. In particular, Chen, Molnar and Orosz \cite{chen2026} feed back the lag state and keep safety, for linear systems, under the same input bounds as the lag-free design. For systems with fast and slow parts, Di Gregorio, Carnevale and Notarstefano \cite{digregorio2026} and Krishnamurthy and Khorrami \cite{krishnamurthy2026} prove that safety of a reduced model carries over when the fast dynamics are fast enough, under compactness and margin assumptions; the general background is \cite{kokotovic1999}.
+
+Those results concern a fixed operating set. The present question is how the meaning of ``fast enough'' changes as the operating set and the force budget grow together. Dimensional reasoning suggests the scale $T_2\sim V^{-4}$ once the thickness of the braking layer is known. It does not give the threshold at each $S$, its monotonicity, the direction of the finite-speed error, the behaviour as $T_2\to0$, or the exponential price; those are the content of the theorems.
+
+The mathematics has a relative in the theory of integral equations. Whether a lagged singular force can protect arbitrarily high speeds is decided by a weighted integral of the force, \cref{eq:criterion}. A weighted integral of the same form decides ``quenching'' for the Volterra equations studied by Yang and Brunner \cite[Theorems~3.6 and~3.7]{yangbrunner2014}. There the singular term feeds back with the opposite sign, the solution is assumed to reach the singular value, and the question is whether its derivative blows up at that moment. We credit that form of criterion to them. What is added here is the treatment of clipped forces and contact, the bounds and sharp constants, the threshold curve, and the law for large $S$. A critical singularity exponent also separates collision from avoidance in flocking models with singular alignment \cite{carrillo2017}, by a different mechanism.
+
+\subsection{Scope}\label{sec:scope}
+The model is one-dimensional: a single head-on approach to a plane wall, exact knowledge of the gap, no actuator memory on entry, and response stages that are first-order lags with unit gain. (\Cref{sec:stages} allows any positive response.) The gain and range of the repulsion are held fixed while speed and force limit vary. Khatib advised choosing the range according to the maximum speed and the deceleration available \cite[p.~93]{khatib1986}; here the range is held fixed. That is less of a departure than it may seem. If the strength $\kappa$ is kept, the limiting threshold $\kc(S)$ of \cref{thm:curve} is a lower bound \emph{whatever the range}, so lengthening the range alone escapes neither the $V^9$ law nor the exponential one. Glancing approaches, attraction towards a goal, sampling, noise, oscillatory actuators, rate limits and several obstacles are outside the theorems. ``Safe'' below means only that the body turns back before touching the wall in this one encounter. Some examples use dimensionless force limits as large as $10^{18}$. They illustrate theorems and describe no hardware.
+
+\subsection{How the paper is organised}
+\Cref{sec:model} sets up the model and its dimensionless form. \Cref{sec:stages} treats the number of stages. \Cref{sec:curve} constructs the threshold curve, \cref{sec:contact} gives an explicit test for contact, and \cref{sec:price} states the price law. \Cref{sec:consequences} draws the consequences for modelling, \cref{sec:numbers} gives certified values, and \cref{sec:worked} works an example in physical units. \Cref{sec:discussion} discusses use and limits. Proofs are in the appendices, except the short ones that explain the results.
+
+\section{The model and its natural units}\label{sec:model}
+This section states the equations and rescales them, without approximation, so that four numbers describe every encounter.
+
+\subsection{Equations}
+Let $d$ be the gap, $u$ the speed towards the wall and $a$ the braking acceleration actually delivered. With response times $T_1>0$ and $T_2\ge0$,
+\begin{equation}\label{eq:phys}
+\dot d=-u,\qquad \dot u=-a,\qquad T_1\dot z=q_B(d)-z,\qquad T_2\dot a=z-a ,
+\end{equation}
+where $z$ is the output of the first stage. If $T_2=0$, the last equation reads $a=z$. The command is the Khatib force per unit mass, clipped at $B$:
+\begin{equation}\label{eq:command}
+q_B(d)=\min\Bigl\{B,\ \kappa\Bigl(\frac1{d^3}-\frac1{\ell d^2}\Bigr)\Bigr\}\quad(0<d\le\ell),\qquad q_B(d)=0\quad(d>\ell).
+\end{equation}
+The body enters at $d=\ell$ with $u=V$ and $z=a=0$. The strength $\kappa>0$ has units $\mathrm{m^4\,s^{-2}}$; $B$ is an acceleration, so a force limit must be divided by the mass. We call $B$ the \emph{cap}. The clipping acts on the command, before the response stages, and the response times stay the same when the cap is raised. For mathematical convenience the equations are continued past the wall with $q_B(d)=B$ for $d\le0$. Physical statements stop at first contact.
+
+The acceleration $a$ is nonnegative, and it does not decrease while the body approaches, because the command is then increasing and the stages respond positively. Hence the speed is a \emph{concave}, decreasing function of time until the body turns. This is used throughout. The continued motion always turns once, at a gap that is positive (the body is \emph{safe}), zero (it \emph{grazes} the wall) or negative (it makes \emph{contact} at positive speed).
+
+\subsection{Natural units}
+Balancing the terms of \cref{eq:phys} near the wall suggests the length and time
+\begin{equation}\label{eq:inner}
+L=\frac{\kappa}{T_1V^3},\qquad \frac LV=\frac{\kappa}{T_1V^4}.
+\end{equation}
+These are the thickness of the braking layer and the time spent in it. Put $x=d/L$, $\theta=tV/L$, $v=u/V$, $Z=zL/V^2$, $A=aL/V^2$ and
+\begin{equation}\label{eq:groups}
+k=\frac{B\kappa^2}{T_1^3V^9},\qquad S=\frac{T_1T_2V^4}{\kappa},\qquad \delta=\frac{\kappa}{T_1\ell V^3},\qquad \eta=\frac{\kappa}{T_1^2V^4}.
+\end{equation}
+Then, exactly,
+\begin{equation}\label{eq:scaled}
+\begin{gathered}x'=-v,\quad v'=-A,\quad Z'=f_{k,\delta}(x)-\eta Z,\quad SA'=Z-A,\\ (x,v,Z,A)(0)=(1/\delta,1,0,0),\end{gathered}
+\end{equation}
+\begin{equation}\label{eq:f}
+f_{k,\delta}(x)=\min\bigl\{k,\ \max(x^{-3}-\delta x^{-2},0)\bigr\}\ (x>0),\qquad f_{k,\delta}(x)=k\ (x\le0).
+\end{equation}
+To check the first stage: $Z'=(L/V)(L/V^2)\dot z=(L^2/(T_1V^3))q_B-(L/(T_1V))Z$, and $L^2\kappa L^{-3}/(T_1V^3)=1$, which is how $L$ was chosen. The cap becomes $BL^2/(T_1V^3)=k$.
+
+High speed means $\delta$ and $\eta$ small. The \emph{limiting encounter} has $\delta=\eta=0$: the body comes from $x=\infty$ with $v\to1$ and $Z,A\to0$. \Cref{tab:notation} collects the notation.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lll}
+\toprule
+Symbol & Meaning & Defined in\\
+\midrule
+$V$, $\ell$ & approach speed; range of the repulsion & \cref{eq:command}\\
+$B$, $\kappa$ & acceleration limit (cap); strength of the repulsion & \cref{eq:command}\\
+$T_1$, $T_2$ & response times: retained stage, omitted stage & \cref{eq:phys}\\
+$L$ & thickness of the braking layer & \cref{eq:inner}\\
+$x,v,Z,A$ & scaled gap, speed, first-stage output, acceleration & \cref{eq:scaled}\\
+$k$ & cap in units $T_1^3V^9/\kappa^2$ & \cref{eq:groups}\\
+$S$ & omitted response time in units of the layer time & \cref{eq:groups}\\
+$\delta$, $\eta$ & (layer thickness)/(range); (layer time)/$T_1$ & \cref{eq:groups}\\
+$\kc(S)$, $\kcf(S)$ & grazing cap: limiting encounter; finite encounter & \cref{thm:curve}\\
+$M$ & $\min\{S,1/\delta,1/\eta\}$ & \cref{eq:M}\\
+$\vhit$ & speed at contact divided by $V$ & \cref{thm:contact}\\
+$S_{\mathrm d}$ & dead time in units of the layer time & \cref{prop:deadtime}\\
+$\lambda$; $P,Q,s$ & $-\log x$; $x^2vZ$, $Sxv^2A$, $Sv^4$ & \cref{eq:PQ}\\
+\midrule
+$D,\nu,b$ & gap, speed, cap in units of the range (\cref{sec:stages}) & \cref{eq:general}\\
+$h$, $\alpha$, $\gamma$ & impulse response, with $h(t)\sim\gamma t^{\alpha-1}$ as $t\to0$ & \cref{eq:kernel}\\
+$\mu_\alpha(b)$ & weighted moment of the clipped force & \cref{eq:moment}\\
+\bottomrule
+\end{tabular}
+\caption{Main notation.}\label{tab:notation}
+\end{table}
+
+\section{How much force each response stage costs}\label{sec:stages}
+This section explains the four rows of the table in the introduction. It treats a general repulsion and a general positive actuator, because the reason is then easier to see: only the behaviour of the force near the wall and of the actuator at short times matters.
+
+\subsection{Setting}
+Measure length in units of the range and time in any fixed unit. A gap $D$ starts at $1$ with speed $\nu$, and
+\begin{equation}\label{eq:general}
+\dot D=-u,\qquad \dot u=-a,\qquad a(t)=\int_0^t h(t-s)\,f_b(D(s))\dd s,\qquad f_b=\min\{b,F\}.
+\end{equation}
+The force law $F$ on $(0,1]$ is locally Lipschitz, nonincreasing, zero at $1$, positive below $1$ and unbounded at $0$; $f_b=b$ for $D\le 0$. The impulse response $h$ satisfies
+\begin{equation}\label{eq:kernel}
+h\ge0,\qquad \int_0^\infty h=1,\qquad h(t)\sim\gamma t^{\alpha-1}\ (t\downarrow0),\qquad \alpha,\gamma>0 .
+\end{equation}
+For $m$ first-order stages with times $\tau_1,\dots,\tau_m$ one has $\alpha=m$ and $\gamma=1/((m-1)!\,\tau_1\cdots\tau_m)$, and in addition $h(t)\le\gamma t^{m-1}$ for \emph{all} $t$. Define the weighted moment of the clipped force,
+\begin{equation}\label{eq:moment}
+\mu_\alpha(b)=\int_0^1D^\alpha f_b(D)\dd D .
+\end{equation}
+
+\subsection{A bound that explains the moment}
+Seen from gap $D$, a command issued at gap $y>D$ was issued a time at most $(y-D)/u(D)$ ago, because the body was never slower than it is now. An actuator with $h(t)\le\gamma t^{\alpha-1}$ therefore cannot have delivered much of it. This gives a short proof of an inequality with the right constant.
+
+\begin{proposition}\label{prop:general-contact}
+Suppose $h(t)\le\gamma t^{\alpha-1}$ for all $t>0$. If $\nu^{\alpha+2}>\frac{(\alpha+2)\gamma}{\alpha}\mu_\alpha(b)$, the body makes contact, with speed $\uhit$ satisfying
+\begin{equation}\label{eq:general-contact}
+\uhit^{\alpha+2}\ \ge\ \nu^{\alpha+2}-\frac{(\alpha+2)\gamma}{\alpha}\,\mu_\alpha(b).
+\end{equation}
+\end{proposition}
+\begin{proof}
+While the body approaches, use the gap as the independent variable, so $u\,\mathrm du/\mathrm dD=a$. Let $\tau(D,y)=\int_D^y\mathrm dr/u(r)$ be the time from $y$ to $D$. Then
+\[
+a(D)=\int_D^1h(\tau(D,y))\frac{f_b(y)}{u(y)}\dd y .
+\]
+Since $u(r)\ge u(D)$ for $r\ge D$ and $u$ increases with the gap, $(y-D)/u(y)\le\tau(D,y)\le(y-D)/u(D)$. If $\alpha\ge1$ use the upper bound on $\tau$ and $u(y)\ge u(D)$; if $\alpha<1$ use the lower bound on $\tau$. Either way $\tau^{\alpha-1}/u(y)\le(y-D)^{\alpha-1}/u(D)^\alpha$, so
+\begin{equation}\label{eq:local}
+u(D)^\alpha a(D)\le\gamma\int_D^1(y-D)^{\alpha-1}f_b(y)\dd y .
+\end{equation}
+The left side is $\frac1{\alpha+2}\frac{\mathrm d}{\mathrm dD}u^{\alpha+2}$. Integrating over $D$ and exchanging integrals gives $\nu^{\alpha+2}-u(D)^{\alpha+2}\le\frac{(\alpha+2)\gamma}\alpha\mu_\alpha(b)$ for every gap reached, so $u$ stays bounded away from zero up to the wall.
+\end{proof}
+
+\subsection{The classification}
+\begin{theorem}\label{thm:stages}
+For each $b>0$ there is exactly one grazing speed $\nuc(b)$: lower speeds are safe, higher speeds make contact. It is continuous and strictly increasing in $b$. Moreover
+\begin{equation}\label{eq:criterion}
+\nuc(b)\to\infty\ \text{ as }\ b\to\infty\quad\Longleftrightarrow\quad\int_0^1D^\alpha F(D)\dd D=\infty .
+\end{equation}
+If $F(D)\sim cD^{-p}$ as $D\downarrow0$, the cap $\breq(\nu)$ at which speed $\nu$ grazes behaves as follows when $\nu\to\infty$.
+\begin{enumerate}[label=(\roman*),nosep]
+\item If $p<\alpha+1$, there is a finite speed above which every finite cap fails.
+\item If $p=\alpha+1$, then $\displaystyle\log\breq(\nu)\sim\frac{\alpha(\alpha+1)}{\gamma c(\alpha+2)}\,\nu^{\alpha+2}$.
+\item If $p>\alpha+1$, then $\breq(\nu)$ lies between two positive multiples of $\nu^{p(\alpha+2)/(p-\alpha-1)}$.
+\end{enumerate}
+\end{theorem}
+The proof is in \cref{app:stages}. With no lag at all, energy conservation gives $\nuc^2=2\int_0^1f_b$, so for $p>1$ the cap is of order $\nu^{2p/(p-1)}$.
+
+The Khatib force is $F(D)=c(1-D)/D^3$, so $p=3$. Zero, one, two and three stages give, in turn, orders $\nu^3$ and $\nu^9$, then
+\begin{equation}\label{eq:twostage-log}
+\log\breq(\nu)\sim\frac{3\tau_1\tau_2}{2c}\,\nu^4,
+\end{equation}
+then a ceiling. The dimensionless groups of \cref{eq:groups} are, in the present units,
+\begin{equation}\label{eq:convert}
+k=\frac{b\,c^2}{\tau_1^3\nu^9},\qquad S=\frac{\tau_1\tau_2\nu^4}c,\qquad\delta=\frac c{\tau_1\nu^3},\qquad\eta=\frac c{\tau_1^2\nu^4}.
+\end{equation}
+For three stages $\int_0^1D^3F=c/2$, and \cref{prop:general-contact} makes the ceiling explicit: at every finite cap, every speed above $\bigl(5c/(12\,\tau_1\tau_2\tau_3)\bigr)^{1/5}$ leads to contact.
+
+\subsection{A finite example}\label{sec:example900}
+The change of class is not only a matter of extreme speeds. The next inequality, proved in \cref{app:moments}, gives a certificate of safety to set beside \cref{prop:general-contact}.
+
+\begin{proposition}\label{prop:safe}
+(a) With one stage, the encounter is safe if $\mu_1(b)>\frac12\tau_1\nu^3+\frac12\nu^2$.\\
+(b) With two stages, it is safe if $\mu_2(b)>\frac98\tau_1\tau_2\nu^4+\frac56(\tau_1+\tau_2)\nu^3+\frac12\nu^2$.\\
+Both statements hold for the clipped force laws above and for the ramp command $f_b(D)=b(1-D)$ used below. In (b), $\tau_2=0$ is allowed.
+\end{proposition}
+
+\begin{example}[An omitted stage reverses the decision]\label{ex:900}
+Take $c=1$, $\tau_1=1$, cap $b=900$ and speed $\nu=5/2$. The force reaches its cap at $D=1/10$, and $\mu_1=\frac{27}2-\ln10$, $\mu_2=\ln10-\frac35$. With one stage, $\frac12\nu^3+\frac12\nu^2=\frac{175}{16}=10.9375<11.197\ldots=\mu_1$, so the body is safe. Now add a stage ten times faster, $\tau_2=1/10$. \Cref{prop:general-contact} with $\alpha=2$, $\gamma=10$ gives
+\[
+\uhit^4\ \ge\ \tfrac{625}{16}-20\bigl(\ln10-\tfrac35\bigr)>5 ,
+\]
+so the body hits the wall at more than $59\%$ of its approach speed. (Direct integration gives $81\%$.) Nothing else was changed.
+\end{example}
+
+\subsection{Using the force earlier}
+The steep laws come from the shape of the command: raising the cap of a fixed singular force adds force only in an ever thinner layer. Consider instead the \emph{ramp} $b(1-D)$, which starts from zero at the edge of the range and never exceeds $b$. In physical units it is $q(d)=B(1-d/\ell)$.
+
+\begin{proposition}\label{prop:ramp}
+With two response stages ($T_2=0$ allowed), the ramp command is safe whenever
+\begin{equation}\label{eq:ramp-safe}
+B>\frac{6V^2}{\ell}+\frac{10(T_1+T_2)V^3}{\ell^2}+\frac{27\,T_1T_2V^4}{2\,\ell^3},
+\end{equation}
+and makes contact whenever $B<\max\{2T_1V^3/\ell^2,\ 6T_1T_2V^4/\ell^3\}$. Hence, at a cap of order $V^3$ with $T_1$ and $\ell$ fixed, an omitted stage is tolerable if and only if $T_2=O(1/V)$, in the following sense: safe encounters along $V\to\infty$ force $T_2=O(1/V)$, and if $T_2=O(1/V)$ some cap of order $V^3$ is safe.
+\end{proposition}
+\begin{proof}
+For the ramp $\mu_1=b/6$ and $\mu_2=b/12$. Safety is \cref{prop:safe}(b). Contact is \cref{prop:general-contact}, whose proof uses only that the command is nonnegative and the speed decreasing. Take $\alpha=2$, and also $\alpha=1$, which applies to two stages because their response satisfies $h\le1/\tau_1$. Converting to physical units replaces $b$ by $B$ times (time unit)$^2/\ell$ and $\nu$ by $V$ times (time unit)$/\ell$. The last sentence follows from the two bounds.
+\end{proof}
+The contrast with the cubic command, where the cap must be of order $V^9$ and the omitted stage of order $V^{-4}$, is the main practical message of the paper. Condition \cref{eq:ramp-safe} is explicit and holds at all parameter values, but we do not claim that its constants are best possible.
+
+\section{Between one stage and two: the threshold curve}\label{sec:curve}
+From here on the command is the Khatib force \cref{eq:command} and there are two stages, the second possibly very fast. This section shows that at high speed the boundary between safe and unsafe encounters is a single curve in the $(S,k)$ plane. Two families of encounter appear: the \emph{finite} ones \cref{eq:scaled} with $\delta>0$ and $\eta\ge0$, and the \emph{limiting} one with $\delta=\eta=0$.
+
+\begin{theorem}\label{thm:curve}
+\begin{enumerate}[label=(\alph*),nosep]
+\item For every $k>0$ and $S\ge0$ the limiting equations have exactly one solution, up to a shift of time, with $x\to\infty$, $v\to1$ and $Z,A\to0$ in the infinite past.
+\item For every $S\ge0$ there is exactly one cap $\kc(S)$ at which the limiting encounter grazes. Smaller caps lead to contact, larger caps are safe. The function $\kc$ is continuous and strictly increasing on $[0,\infty)$, and
+\begin{equation}\label{eq:kc0}
+\kc(S)\ge\tfrac{8}{729},\qquad \kc(0)\le\tfrac1{27}.
+\end{equation}
+\item Each finite encounter has exactly one grazing cap $\kcf(S)$, with the same classification. It is strictly increasing in $S$. For every $\Sigma<\infty$,
+\begin{equation}\label{eq:onesided}
+0\le\kcf(S)-\kc(S)\longrightarrow0\qquad\text{as }(\delta,\eta)\to(0,0),\text{ uniformly for }0\le S\le\Sigma .
+\end{equation}
+\end{enumerate}
+\end{theorem}
+The proof is in \cref{app:curve}. Two features deserve comment. First, uniformity includes $S=0$, where the second stage disappears and the order of the differential equation drops; none of the estimates contains a factor $1/S$. Secondly, the error in \cref{eq:onesided} has a sign. A finite encounter has a weaker command and a leakier first stage than the limiting one. So the curve $\kc$ can be used to \emph{reject} a design at any speed, but at moderate speed it must not be used to \emph{accept} one; \cref{sec:numbers} shows that the difference can be large.
+
+In physical terms, if $\Breq(V,T_2)$ is the grazing cap with $T_1,\kappa,\ell$ fixed, then
+\begin{equation}\label{eq:Breq}
+\Breq\Bigl(V,\frac{\kappa S}{T_1V^4}\Bigr)=\frac{T_1^3V^9}{\kappa^2}\bigl(\kc(S)+o(1)\bigr)\qquad(V\to\infty),
+\end{equation}
+uniformly for bounded $S$. In particular the one-stage law has a leading constant: $\Breq(V,0)\sim\kc(0)\,T_1^3V^9/\kappa^2$.
+
+\section{An explicit test for contact}\label{sec:contact}
+This section sharpens \cref{prop:general-contact} for two stages. The sharper test needs only an upper bound on the command, and it is the easier half of the price law.
+
+In the scaled equations the response of $A$ to the command is
+\begin{equation}\label{eq:g}
+g_{\eta,S}(t)=\frac1S\int_0^te^{-\eta r}e^{-(t-r)/S}\dd r\ \le\ \min\Bigl\{1,\ \frac tS,\ \frac1{\eta S}\Bigr\}.
+\end{equation}
+
+\begin{theorem}\label{thm:contact}
+Let $p>2$, $k,S>0$, $\eta\ge0$. Consider \cref{eq:scaled} from any starting gap, with zero memory and any locally Lipschitz command $f$ with $0\le f(x)\le\min\{k,x^{-p}\}$; $f$ need not be monotone. Put
+\[
+I_p(S,k)=\int_0^\infty\min\{k,z^{-p}\}\,W_S(z)\dd z,\qquad W_S(z)=\int_0^z\min\Bigl\{1,\frac{y}{S}\Bigr\}\dd y .
+\]
+If $4I_p(S,k)<1$, the body makes contact, with $\vhit^4\ge1-4I_p(S,k)$. In particular $\vhit\to1$ as $S\to\infty$, uniformly for bounded $k$. For $p=3$ and $Sk^{1/3}\ge1$,
+\begin{equation}\label{eq:contact3}
+\vhit^4\ \ge\ 1-\frac{1}{S}\Bigl(\frac{11}{3}+2\log\bigl(Sk^{1/3}\bigr)\Bigr).
+\end{equation}
+\end{theorem}
+\begin{proof}
+The argument of \cref{prop:general-contact} gives, at any gap $x$ reached during the approach,
+\[
+v(x)^2A(x)\le v(x)^2\int_x^\infty\min\Bigl\{1,\frac{z-x}{Sv(x)}\Bigr\}\frac{f(z)}{v(x)}\dd z
+\le\int_x^\infty\min\Bigl\{1,\frac{z-x}{S}\Bigr\}f(z)\dd z ,
+\]
+where the last step uses $v\le1$. Since $\frac{\mathrm d}{\mathrm dx}v^4=4v^2A$, integration over $x$ gives $1-v(x)^4\le4I_p(S,k)$ at every gap reached. So $v$ stays above a positive constant and the wall is reached. Dominated convergence ($W_S(z)\le z$, $W_S\to0$) gives the limit. For $p=3$ put $z_0=k^{-1/3}\le S$ and split the integral at $z_0$ and $S$:
+\[
+I_3=\frac{k z_0^3}{6S}+\frac1{2S}\log\frac S{z_0}+\int_S^\infty\frac{z-S/2}{z^3}\dd z=\frac1S\Bigl(\frac16+\frac12\log\frac S{z_0}+\frac34\Bigr).\qedhere
+\]
+\end{proof}
+
+The same argument gives two lower bounds for the threshold.
+
+\begin{corollary}\label{cor:lower}
+(a) For all $k,S\ge0$, $\eta\ge0$ and commands as in \cref{thm:contact} with $p=3$, $\vhit^3\ge1-\frac92k^{1/3}$ when the right side is positive.
+
+(b) Let $S\ge5$, let $\delta,\eta$ be as in \cref{sec:curve} and, with $1/0=\infty$, put
+\begin{equation}\label{eq:M}
+M=\min\{S,\,1/\delta,\,1/\eta\}.
+\end{equation}
+Then $\log\kcf(S)\ge\frac32S-3\log M-7$. The same holds for $\kc(S)$ with $M=S$.
+\end{corollary}
+\begin{proof}
+(a) Use $g\le1$ to get $vA\le\int_x^\infty f$. Then $1-v^3\le3\int_0^\infty zf(z)\dd z\le3\cdot\frac32k^{1/3}$.
+
+(b) By \cref{eq:g} and since the command vanishes beyond $1/\delta$,
+\[
+1-v^4\le4\int_0^{1/\delta}\min\{k,z^{-3}\}\min\Bigl\{\frac{z^2}{2S},\,z,\,\frac z{\eta S}\Bigr\}\dd z .
+\]
+Suppose $Mk^{1/3}\ge1$. The part $z<M$ contributes at most $\frac4S\bigl(\frac16+\frac12\log(Mk^{1/3})\bigr)$. The part $z>M$ is empty if $M=1/\delta$, and is at most $\frac4S$ if $M=S$ or $M=1/\eta$. So $1-\vhit^4\le\frac1S\bigl(\frac{14}3+2\log(Mk^{1/3})\bigr)$, which is less than $1$ unless $\log k\ge\frac32S-3\log M-7$. If $Mk^{1/3}<1$, replacing $k$ by $M^{-3}$ enlarges the bound, which becomes $\frac{14}{3S}<1$: contact again.
+\end{proof}
+
+A pure dead time is worse than a lag: beyond a finite size it cannot be bought off at any price.
+
+\begin{proposition}[Dead time]\label{prop:deadtime}
+Let the second stage be replaced by a pure delay $T_{\mathrm d}$, so that $A$ at time $\theta$ is $Z$ at time $\theta-S_{\mathrm d}$ with $S_{\mathrm d}=T_1T_{\mathrm d}V^4/\kappa$. If $S_{\mathrm d}>2^{5/3}\approx3.17$, the body makes contact at every cap, with $\vhit>4^{-1/3}\approx0.63$.
+\end{proposition}
+\begin{proof}
+Put $v_*=4^{-1/3}$ and follow the approach while $v\ge v_*$. At gap $x$ only commands issued at least $S_{\mathrm d}$ earlier have taken effect. Since the body was never slower than now, they were issued at gaps $z\ge x+S_{\mathrm d}v(x)\ge x+S_{\mathrm d}v_*$. Hence
+\[
+v^2\frac{\mathrm dv}{\mathrm dx}=vA\le\int_{x+S_{\mathrm d}v_*}^\infty\frac{\mathrm dz}{z^3}=\frac1{2(x+S_{\mathrm d}v_*)^2},
+\qquad 1-v(x)^3\le\frac3{2S_{\mathrm d}v_*}<\frac34=1-v_*^3 .
+\]
+The last inequality is strict, so $v$ never falls to $v_*$ before the wall.
+\end{proof}
+
+\begin{remark}\label{rem:weak}
+A command with a weaker singularity behaves in the same way. If $2<p<3$ in \cref{thm:contact}, then $\int_0^\infty z^{-p}W_S(z)\dd z=S^{2-p}/((3-p)(p-2)(p-1))$ is finite, so once $S$ is large enough no cap helps.
+\end{remark}
+
+\section{The price law}\label{sec:price}
+\Cref{cor:lower} says that the required cap grows at least like $e^{3S/2}$, up to a power. This section states that it grows no faster, identifies the power, and does so uniformly in the finite parameters $\delta,\eta$. This is the result that joins the $V^9$ law to the exponential law.
+
+\begin{theorem}\label{thm:price}
+Let $\delta,\eta$ be either both zero or such that $0<\delta\le1$, $0\le\eta\le1$. Let $M$ be given by \cref{eq:M}.
+\begin{enumerate}[label=(\alph*),nosep]
+\item (Explicit bounds.) For $S\ge8$,
+\begin{equation}\label{eq:price-explicit}
+\tfrac32S-3\log M-7\ \le\ \log\kcf(S)\ \le\ \tfrac32S+\tfrac{15}8\log S-3\log M+28 .
+\end{equation}
+\item (Sharp order.) There is an absolute constant $C$ such that for $S\ge1$
+\begin{equation}\label{eq:price}
+\Bigl|\log\kcf(S)-\Bigl(\tfrac32S+\tfrac{15}8\log S-3\log M\Bigr)\Bigr|\le C .
+\end{equation}
+\item (Limiting encounter.) There is a constant $K_\infty\in(0,\infty)$ with
+\begin{equation}\label{eq:Kinf}
+\kc(S)=K_\infty\,S^{-9/8}\,e^{3S/2}\,(1+o(1))\qquad(S\to\infty).
+\end{equation}
+\end{enumerate}
+\end{theorem}
+Numerically $K_\infty\approx0.02954$. This value is computed, not certified; two independent routes agree (\cref{sec:numbers}).
+
+\paragraph{Why $3/2$, and why a power.} For $x$ well below $S$ the second stage acts like an integrator divided by $S$. If the speed were constant, the argument of \cref{thm:contact} would hold with equality, and $v^4$ would fall by $2/S$ for each unit of $\log(1/x)$. Starting near $1$, $v^4$ reaches zero after $S/2$ units. The clipping point is $x=k^{-1/3}$, so $\frac13\log k\approx\frac S2$. The power of $S$ comes from two corrections: the body starts to slow only at $x\approx M$, which gives $-3\log M$, and the speed is not constant but falls during the actuator's memory, which gives $\frac{15}8\log S$.
+
+\paragraph{The identity behind the proof.} Use $\lambda=-\log x$ as the independent variable and, with $s=Sv^4$, put
+\begin{equation}\label{eq:PQ}
+P=x^2vZ,\qquad Q=Sxv^2A .
+\end{equation}
+Before clipping, \cref{eq:scaled} becomes
+\begin{equation}\label{eq:PQs}
+\frac{\mathrm dP}{\mathrm d\lambda}=1-2P-\frac{PQ}s-\delta x-\frac{\eta xP}v,\qquad
+\frac{\mathrm dQ}{\mathrm d\lambda}=P-Q-\frac{2Q^2}s-\frac{xQ}{Sv},\qquad
+\frac{\mathrm ds}{\mathrm d\lambda}=-4Q .
+\end{equation}
+Both $P$ and $Q$ stay in $[0,\frac12]$ and are drawn towards $\frac12$. Eliminating the linear terms gives an \emph{exact} balance,
+\begin{equation}\label{eq:balance}
+\frac{\mathrm d}{\mathrm d\lambda}\bigl(s-2P-4Q\bigr)+\Bigl(\frac P2+2Q\Bigr)\frac{\mathrm d\log s}{\mathrm d\lambda}
+=-2+x\Bigl(2\delta+\frac{2\eta P}v+\frac{4Q}{Sv}\Bigr).
+\end{equation}
+When $P$ and $Q$ are near $\frac12$ this says that $s+\frac54\log s+2\lambda$ is nearly constant, which is the law. \Cref{app:price} turns this into a proof by bounding each term. The last term in \cref{eq:balance} integrates to a bounded quantity because the time from $x=M$ to the wall is at most a constant times $M$.
+
+\section{Consequences for modelling an actuator}\label{sec:consequences}
+This section translates the theorems into statements about $T_2$. Throughout, $T_1$, $\kappa$ and $\ell$ are fixed and $V\to\infty$.
+
+\subsection{How fast must the omitted stage be?}
+Since $\kc$ is continuous, strictly increasing and unbounded, it has an inverse $S_{\mathrm c}:[\kc(0),\infty)\to[0,\infty)$. This is the largest scaled lag that a given cap coefficient can tolerate.
+
+\begin{corollary}[Resolution at a given budget]\label{cor:budget}
+Let $B(V)=(K+o(1))\,T_1^3V^9/\kappa^2$ with $K>0$, and let $T_2=T_2(V)\ge0$.
+\begin{enumerate}[label=(\alph*),nosep]
+\item If the encounters are safe for a sequence $V\to\infty$, then $K\ge\kc(0)$, and along that sequence $\limsup T_1T_2V^4/\kappa\le S_{\mathrm c}(K)$.
+\item If $K>\kc(0)$ and $\limsup T_1T_2V^4/\kappa<S_{\mathrm c}(K)$, the encounters are safe for all large $V$.
+\end{enumerate}
+\end{corollary}
+\begin{proof}
+(a) Safety means $k>\kcf(S)\ge\kc(S)\ge\kc(0)$ with $k\to K$. So $K\ge\kc(0)$, and $\kc(S)<K+o(1)$ bounds $S$ and gives the limsup by continuity. (b) Eventually $S\le S_1<S_{\mathrm c}(K)$, so $\kcf(S)\le\kcf(S_1)\to\kc(S_1)<K$.
+\end{proof}
+Thus at a cap of order $V^9$ an omitted stage must satisfy $T_2=O(V^{-4})$. Conversely, for any $\Sigma$, a stage with $T_1T_2V^4/\kappa\le\Sigma$ is tolerated by every cap coefficient above $\kc(\Sigma)$. The scale $V^{-4}$ alone does not make a given coefficient safe.
+
+\subsection{What extra force buys}
+\begin{corollary}\label{cor:poly}
+(a) Let $B(V)=V^{9+\varepsilon}$ with $\varepsilon>0$. The largest tolerable $T_2$ satisfies
+\[
+\frac{T_1T_2V^4}{\kappa}=\frac{2\varepsilon}3\log V+O(\log\log V).
+\]
+(b) If $T_2>0$ is fixed, $\Breq(V)$ lies between two positive multiples of $\displaystyle V^{15/2}\exp\Bigl(\frac{3T_1T_2V^4}{2\kappa}\Bigr)$.
+\end{corollary}
+\begin{proof}
+(a) Here $\log k=\varepsilon\log V+O(1)$. By \cref{thm:price}(a) the grazing lag satisfies $S=\frac23\varepsilon\log V+O(\log S)$, with $M=S$ because $1/\delta$ and $1/\eta$ grow like powers of $V$. (b) Now $S$ and $1/\eta$ are multiples of $V^4$ and $1/\delta$ is a multiple of $V^3$, so $M=1/\delta$ for large $V$. \Cref{eq:price} gives $k$ within constant factors of $V^{15/2}V^{-9}e^{3S/2}$; multiply by $V^9$.
+\end{proof}
+Part (a) says that the requirement on $T_2$ is robust. Any polynomial increase of the force budget relaxes $T_2\sim V^{-4}$ only by a factor $\log V$. Part (b) sharpens \cref{eq:twostage-log} by supplying the power in front of the exponential.
+
+\subsection{A small model error that is not small enough}
+The size of an omitted stage is often judged by the largest gain, over all frequencies, of the difference between the two transfer functions (the $H^\infty$ norm). For $G_1(s)=1/(1+\tau_1s)$ and $G_2(s)=G_1(s)/(1+\tau_2s)$,
+\begin{equation}\label{eq:hinf}
+\|G_1-G_2\|_{H^\infty}=\frac{\tau_2}{\tau_1+\tau_2},
+\end{equation}
+because $|G_1-G_2|^2=\tau_2^2\omega^2/((1+\tau_1^2\omega^2)(1+\tau_2^2\omega^2))$ at frequency $\omega$ is largest at $\omega^2=1/(\tau_1\tau_2)$.
+
+\begin{proposition}\label{prop:family}
+In the units of \cref{sec:stages} let $F(D)=(1-D)/D^3$, $\tau_1=1$, $b=\nu^9$ and $\tau_2=\nu^{-3}$.
+\begin{enumerate}[label=(\alph*),nosep]
+\item The one-stage model is safe for every $\nu\ge2$.
+\item The two-stage model makes contact for every $\nu\ge4$, and for every $\nu\ge100$ it does so at more than $0.966$ of its approach speed. This fraction tends to $1$ as $\nu\to\infty$.
+\item The norm \cref{eq:hinf} is $1/(\nu^3+1)$: $1/65$ at $\nu=4$ and below $10^{-6}$ for $\nu\ge100$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+By \cref{eq:convert} with $c=1$, $k=1$ and $S=\nu$. (a) For $D\le\frac12$ we have $F\ge\frac12D^{-3}$. Hence $\mu_1(b)\ge\int_0^{1/2}D\min\{b,\frac12D^{-3}\}\dd D=\frac3{2\cdot2^{2/3}}\nu^3-1>\frac{15}{16}\nu^3-1$, using $2^{2/3}<\frac85$. With $w=\nu-2\ge0$,
+\[
+\tfrac{15}{16}\nu^3-1-\tfrac12\nu^3-\tfrac12\nu^2=\tfrac7{16}w^3+\tfrac{17}8w^2+\tfrac{13}4w+\tfrac12>0,
+\]
+so \cref{prop:safe}(a) applies. (b) \Cref{tab:cert} certifies $\kc(4)>1.61$. So for $\nu\ge4$ we have $\kcf(\nu)\ge\kc(\nu)\ge\kc(4)>1=k$, which is contact. For $\nu\ge100$ use \cref{eq:contact3} with $k=1$. Its right side increases with $S\ge1$, and at $S=100$ it exceeds $1-(\frac{11}3+9.22)/100>0.8711>0.966^4$, since $\log100<4.61$. The limit is \cref{thm:contact}. (c) is \cref{eq:hinf}.
+\end{proof}
+At $\nu=100$ the cap is $10^{18}$ in these units, so this is a statement about limits and not about machines. The case $\nu=4$ needs a cap of $262\,144$; \cref{ex:900} needs $900$. Nor does the family contradict robust control. The norm \cref{eq:hinf} refers to an input of unit size, whereas the command here is as large as $\nu^9$; norm times input is about $\nu^6$, far above the deceleration of order $\nu^2$ needed to stop. The point is that three natural comparisons all become reassuring as $\nu$ grows: the norm, the ratio $\tau_2/\tau_1=\nu^{-3}$, and the ratio of $\tau_2$ to the transit time, $\nu^{-2}$. The relevant ratio is that of $\tau_2$ to the time in the braking layer. It is $S=\nu$, and it grows.
+
+\section{Certified values and numerical checks}\label{sec:numbers}
+This section gives numbers for $\kc(S)$. \Cref{tab:cert} lists rigorous bounds; the other figures in the section are ordinary high-precision computations and are labelled as such.
+
+\begin{table}[!h]
+\centering
+\begin{tabular}{rllr}
+\toprule
+$S$ & certified lower bound & certified upper bound & computed value\\
+\midrule
+$0$ & $0.02145$ & $0.02170$ & $0.0215694$\\
+$0.1$ & $0.02305$ & $0.02335$ & $0.0231946$\\
+$0.5$ & $0.03158$ & $0.03200$ & $0.0317902$\\
+$1$ & $0.04945$ & $0.05025$ & $0.0498443$\\
+$2$ & $0.1410$ & $0.1440$ & $0.142527$\\
+$4$ & $1.61$ & $1.68$ & $1.64289$\\
+$8$ & $340$ & $390$ & $365.893$\\
+\bottomrule
+\end{tabular}
+\caption{Bounds for the grazing cap $\kc(S)$ of the limiting encounter. The two middle columns are proved by interval arithmetic (\cref{app:cert}). The last column is a separate, non-rigorous 34-digit computation.}\label{tab:cert}
+\end{table}
+
+The certified bounds come from force comparison. On each of several thousand short intervals of $x$ the command is replaced by a constant that is everywhere too small or everywhere too large. The motion under a constant command is known in closed form and is enclosed in exact integer arithmetic. If the body makes contact even with too much braking, the cap is below $\kc$; if it turns back even with too little, the cap is above. \Cref{app:cert} gives the details. The table already shows the price of lag: $\kc(4)/\kc(0)>74$ and $\kc(8)/\kc(0)>15\,000$.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=.86\linewidth]{figure1.pdf}
+\caption{The grazing cap $\kc(S)$ on a logarithmic scale. Bars: certified bounds of \cref{tab:cert}, mostly smaller than the markers. Solid line: computed values. Dashed line: the law \cref{eq:Kinf} with the computed $K_\infty$. Dotted line: the proved lower bound obtained by setting $\vhit=0$ in \cref{eq:contact3}. Encounters below the solid curve end in contact.}\label{fig:curve}
+\end{figure}
+
+\paragraph{The constant $K_\infty$.} We computed it in two ways. Direct computation of $\log\bigl(\kc(S)S^{9/8}e^{-3S/2}\bigr)$ gives $-3.54715$, $-3.53440$, $-3.52814$ and $-3.52504$ at $S=64,128,256,512$; the differences halve, which suggests a limit near $-3.5219$. The proof of \cref{thm:price}(c) expresses the limit through a single orbit of the system \cref{eq:PQs} with $\delta=\eta=0$ and the last term of the second equation omitted. Integrating that orbit gives $-3.52195$, hence $K_\infty\approx0.02954$.
+
+\paragraph{Finite speed.} \Cref{tab:finite} shows how slowly the limit is approached for the dimensionless family $\delta=\nu^{-3}$, $\eta=\nu^{-4}$ (Khatib force with $c=\tau_1=1$). At $\nu=3$ the true threshold is between $2$ and $40$ times $\kc$, always on the side stated in \cref{eq:onesided}; at $\nu=30$ the two agree within $2\%$.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{rrrrr}
+\toprule
+$S$ & $\nu=3$ & $\nu=5$ & $\nu=10$ & $\nu=30$\\
+\midrule
+$0$ & $2.45$ & $1.353$ & $1.058$ & $1.003$\\
+$1$ & $3.59$ & $1.527$ & $1.082$ & $1.004$\\
+$2$ & $5.65$ & $1.783$ & $1.115$ & $1.006$\\
+$4$ & $12.53$ & $2.42$ & $1.186$ & $1.010$\\
+$8$ & $39.48$ & $4.02$ & $1.327$ & $1.017$\\
+\bottomrule
+\end{tabular}
+\caption{Ratio $\kcf(S)/\kc(S)$ for $\delta=\nu^{-3}$, $\eta=\nu^{-4}$ (computed, not certified).}\label{tab:finite}
+\end{table}
+
+We also computed $\kcf(S)$ for $S=8,16,64,256$, each with the limiting pair $\delta=\eta=0$ and nine pairs $(\delta,\eta)$ in $[10^{-5},1]^2$. The difference inside the modulus in \cref{eq:price} lay between $-3.8$ and $3.2$ throughout, so the constant $28$ in \cref{eq:price-explicit} is far from sharp.
+
+\section{A worked example in physical units}\label{sec:worked}
+The numbers in this section are illustrative. They are computed from the model with round parameter values and are not measurements of any machine.
+
+Take a range $\ell=1$~m, a repulsion strength $\kappa=0.05~\mathrm{m^4\,s^{-2}}$, a modelled response time $T_1=100$~ms and an omitted one $T_2=10$~ms. The omitted stage is ten times faster than the modelled one and a hundred times faster than the body's transit at $1$~m/s. \Cref{tab:worked} gives the acceleration limit at which the body just grazes the wall.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{rrrrrrr}
+\toprule
+$V$ & $S$ & \multicolumn{2}{c}{Khatib force, limit needed} & \multicolumn{2}{c}{ramp, limit needed} & ramp, sufficient\\
+(m/s) & & one stage & both stages & one stage & both stages & by \cref{eq:ramp-safe}\\
+\midrule
+$1.5$ & $0.10$ & $8.2$ & $9.6$ & $2.9$ & $3.0$ & $18$\\
+$2.0$ & $0.32$ & $33.8$ & $51.1$ & $5.5$ & $5.8$ & $34$\\
+$2.5$ & $0.78$ & $126$ & $327$ & $9.4$ & $9.9$ & $56$\\
+$3.0$ & $1.62$ & $425$ & $3120$ & $14.5$ & $15.5$ & $85$\\
+\bottomrule
+\end{tabular}
+\caption{Grazing acceleration limits in $\mathrm{m\,s^{-2}}$ for the illustrative parameters of \cref{sec:worked} (computed). The last column is the explicit sufficient limit, rounded up.}\label{tab:worked}
+\end{table}
+
+At $1.5$~m/s the omitted stage looks harmless: it raises the limit by $17\%$. At $2$~m/s it raises it by half, and at $3$~m/s by a factor of more than seven, although neither response time has changed. The reason is visible in the second column. At $3$~m/s the braking layer time $\kappa/(T_1V^4)$ is $6$~ms, shorter than the omitted $10$~ms.
+
+The limiting curve by itself gives a correct but weak warning at these speeds. At $3$~m/s, $\kc$ corresponds to $170$ and $738~\mathrm{m\,s^{-2}}$ for one and both stages, against the true $425$ and $3120$. It is, however, independent of the range. With both stages at $3$~m/s, lengthening the range from $1$~m to $2$~m and to $20$~m lowers the limit needed only from $3120$ to $2476$ and to $1985~\mathrm{m\,s^{-2}}$, and no range brings it below $738$. A constant deceleration over $1$~m would need $4.5~\mathrm{m\,s^{-2}}$.
+
+The ramp tells a different story. With both stages present, at $3$~m/s, it needs about $15.5~\mathrm{m\,s^{-2}}$, roughly $1.6$ times the acceleration of gravity, and the omitted stage accounts for only $7\%$ of that. The comparison is between two ways of spending a limit, not between two tuned controllers: the slope of the ramp rises with its limit, whereas the Khatib force keeps its strength and only its clipping point moves. The explicit sufficient condition \cref{eq:ramp-safe} is conservative by a factor of five to six here. \Cref{fig:worked} shows the same comparison as curves.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=.86\linewidth]{figure2.pdf}
+\caption{Acceleration limit at which the body just grazes the wall, against approach speed, for the illustrative parameters of \cref{sec:worked} (computed). Upper pair: Khatib force with one and with both response stages. Lower pair: ramp command, for which the two curves almost coincide.}\label{fig:worked}
+\end{figure}
+
+\section{Using the results, and their limits}\label{sec:discussion}
+
+\paragraph{How to use them.} Suppose a fixed repulsive force is to be run faster with a higher limit.
+\begin{enumerate}[nosep]
+\item Compute $S=T_1T_2V^4/\kappa$ for the slowest stage left out of the model. (Further omitted stages only make matters worse, by \cref{lem:compare}, so a rejection based on one of them stands.) For any dead time $T_{\mathrm d}$ compute $S_{\mathrm d}=T_1T_{\mathrm d}V^4/\kappa$. If $S_{\mathrm d}>3.2$, no force limit is enough (\cref{prop:deadtime}).
+\item Compute $k=B\kappa^2/(T_1^3V^9)$. If $k<\kc(S)$, or if $Sk^{1/3}\ge1$ and \cref{eq:contact3} gives a positive contact speed, the design fails in this model, whatever the range. Because $\kc$ is increasing, the certified lower bound in \cref{tab:cert} at the nearest smaller $S$ may be used.
+\item If $k>\kc(S)$, nothing follows yet. Compute the finite threshold, for example with the program supplied, or use \cref{prop:safe}(b).
+\item If $S$ is not small, do not buy force. Act earlier: use a ramp or another command that spreads the braking over the range, raise the strength $\kappa$ with speed (which lowers $S$), or feed back the actuator state as in \cite{chen2026}. Lengthening the range at fixed $\kappa$ does not remove the problem, because neither $S$ nor the lower bound $\kc(S)$ contains $\ell$.
+\end{enumerate}
+
+\paragraph{Is the head-on case the worst?} For a plane wall and a force normal to it, a glancing approach has a smaller normal speed and is governed by the same equations for the normal motion. A constant pull towards the wall, for instance from a goal behind it, makes matters worse and is not covered.
+
+\paragraph{What is not shown.} The results concern a model. No hardware, data or simulation of a complete navigation system is involved, and we make no claim about how such controllers are scaled in practice. The sampling period of a digital controller might be expected to meet the same scale $\kappa/(T_1V^4)$, and so might a sensing error the scale $L$; neither is proved here. The constants in \cref{eq:price-explicit} are too crude for design. For general force exponents $p$ we have the classification at fixed response times and the contact test, but not the threshold curve.
+
+\paragraph{Open questions.} (1) Give certified finite thresholds over a box of physical parameters, rather than at points. (2) Determine the analogue of \cref{thm:price} for other force exponents and more omitted stages. For $p>3$ one would expect a power of $S$ in place of the exponential, by \cref{thm:stages}(iii). (3) Find the smallest limit, and the best command, among commands that depend on position only.
+
+\paragraph{Reproducibility.} The code that accompanies the paper regenerates every number, table and figure. Only the interval bounds in \cref{tab:cert} are used in a proof, namely that of \cref{prop:family}(b).
+
+\paragraph{Use of AI.} The research, proofs, computations and drafting were carried out with AI assistance. The paper has not been peer reviewed.
+
+\appendix
+\crefalias{section}{appendix}\crefalias{subsection}{subappendix}
+
+\section{Comparison and the classification by stages}\label{app:stages}
+This appendix proves the comparison principle used everywhere and then \cref{thm:stages}.
+
+\subsection{Comparison}\label{app:comparison}
+Consider an approach from a gap $x_0$ with zero memory, speed $v_0>0$, a command $f$ that is bounded, Lipschitz, nonincreasing in $x$ and zero for $x\ge x_0$, and an actuator with impulse response $g\ge0$, $g\in L^1_{\mathrm{loc}}$, positive near $0$. Let $G(t)=\int_0^tg$ be its step response. Bounded Lipschitz forcing gives a unique global solution of the integral equation for $x$, depending continuously on the data on bounded time intervals. On the approach, view the speed as a function $v(x)$ and let $\tau_v(x,y)=\int_x^y\mathrm dr/v(r)$. The acceleration has two representations, the second obtained from the first by integrating by parts in time:
+\begin{equation}\label{eq:tworeps}
+\cA_{f,g}[v](x)=\int_x^{x_0}g(\tau_v(x,y))\frac{f(y)}{v(y)}\dd y=\int_{(x,x_0]}G(\tau_v(x,y))\,(-\mathrm df(y)) .
+\end{equation}
+The first shows that $\cA$ increases with $f$, for fixed $v$ and $g$. The second shows that, for fixed $f$, $\cA$ increases with $G$ and decreases when the speed curve is raised.
+
+\begin{lemma}\label{lem:compare}
+Let $f_1\le f_2$, $G_1\le G_2$ and $v_1(x_0)\ge v_2(x_0)$. Then $v_1\ge v_2$ on the common approach, the quantity $v_1^2-v_2^2$ does not decrease as the gap closes, and the turning gap of encounter $1$ is not larger than that of encounter $2$.
+\end{lemma}
+\begin{proof}
+First let $v_1(x_0)>v_2(x_0)$. As long as $v_1\ge v_2$ on all larger gaps,
+\begin{equation}\label{eq:chain}
+\cA_{f_2,g_2}[v_2]\ge\cA_{f_2,g_2}[v_1]\ge\cA_{f_2,g_1}[v_1]\ge\cA_{f_1,g_1}[v_1] ,
+\end{equation}
+by the second, the second and the first representation respectively. Since $\frac{\mathrm d}{\mathrm dx}\frac{v^2}2=A$, the difference $v_1^2-v_2^2$ does not decrease as $x$ decreases. It starts positive, so it never vanishes and the ordering persists until encounter $2$ turns, when encounter $1$ still approaches. For equal initial speeds, lower $v_2(x_0)$ by $\epsilon$ and let $\epsilon\downarrow0$, using continuous dependence.
+\end{proof}
+
+The lemma needs the command to be monotone and the memory to be zero at entry. Without these hypotheses, and with a leaking first stage, the order can fail.
+
+\subsection{The grazing speed}
+In the setting of \cref{eq:general} the acceleration is positive after entry and nondecreasing on the approach, as the positive response to an increasing command. It is bounded below by a positive constant after any positive penetration, so every continued encounter turns, at a time when $a>0$. The turning gap is therefore continuous in $(\nu,b)$. Let $\Pi(\nu,b)$ be one minus the turning gap. By \cref{lem:compare}, if $\nu_2>\nu_1$ then, when encounter 1 turns, encounter 2 still has $u^2\ge\nu_2^2-\nu_1^2$. Since $a\le b$,
+\begin{equation}\label{eq:Pgrowth}
+\Pi(\nu_2,b)-\Pi(\nu_1,b)\ge\frac{\nu_2^2-\nu_1^2}{2b}.
+\end{equation}
+So $\Pi\to\infty$ as $\nu\to\infty$. Next, $\Pi\to0$ as $\nu\to0$. Fix $\epsilon>0$. A slow body that reaches penetration $\epsilon/2$ has spent at least $\epsilon/(4\nu)$ beyond penetration $\epsilon/4$, where the command is at least some $f_\epsilon>0$. Because $\int_0^th\to1$, its acceleration is by then at least $f_\epsilon/2$, and it stops within a further $\nu^2/f_\epsilon<\epsilon/2$. Hence $\Pi(\cdot,b)=1$ has exactly one root $\nuc(b)$, continuous in $b$, with the stated classification.
+
+It is strictly increasing. Let $b_1<b_2$ and let encounter 1 graze. The two coincide until $f_{b_1}$ clips, at a gap $D_1>0$ reached with positive speed. Just below $D_1$, $f_{b_2}>f_{b_1}$ and the last inequality in \cref{eq:chain} is strict, because $h>0$ near $0$. So $u_1^2-u_2^2$ becomes positive and stays at least as large, and encounter 2 turns before the wall.
+
+\subsection{The moment criterion}\label{app:criterion}
+Consider a grazing encounter with $\nu=\nuc(b)$ that reaches the wall at time $T$. For $s<T$ write $R=T-s$, $u_s=u(s)$, $D_s=D(s)$. Concavity of $u$ and $u(T)=0$ give
+\begin{equation}\label{eq:chord}
+u(s+t)\ge u_s(1-t/R)\ (0\le t\le R),\qquad \tfrac12u_sR\le D_s\le u_sR,\qquad T\le 2/\nu .
+\end{equation}
+Multiply $-\dot u=a$ by $u^{\alpha+1}$, integrate, and exchange the order of integration:
+\begin{equation}\label{eq:J}
+\frac{\nu^{\alpha+2}}{\alpha+2}=\int_0^Tf_b(D_s)J(s)\dd s,\qquad J(s)=\int_0^Ru(s+t)^{\alpha+1}h(t)\dd t .
+\end{equation}
+
+\emph{A divergent moment protects every speed.} Suppose $\int D^\alpha F=\infty$ but $\nuc$ is bounded as $b\to\infty$. Since $\nuc$ increases, $T\le T_{\max}:=2/\nuc(b_0)$ for $b\ge b_0$. Choose $t_0,\gamma_->0$ with $h(t)\ge\gamma_-t^{\alpha-1}$ on $(0,t_0)$ and let $\vartheta=\min\{\frac12,t_0/T_{\max}\}$. Restricting $J$ to $t\le\vartheta R$, where $u(s+t)\ge u_s/2$, gives $J(s)\ge c_0u_s^{\alpha+1}R^\alpha\ge c_0D_s^\alpha u_s$ with $c_0>0$ independent of $b$. As $u_s\dd s=-\mathrm dD$, \cref{eq:J} yields $\nuc^{\alpha+2}\ge(\alpha+2)c_0\,\mu_\alpha(b)\to\infty$, a contradiction.
+
+\emph{A finite moment does not.} If $\nuc(b)\to\infty$, then $T\to0$, and only short times matter. There $h(t)\le2\gamma t^{\alpha-1}$, and the proof of \cref{prop:general-contact}, applied up to grazing, gives $\nuc^{\alpha+2}\le\frac{2(\alpha+2)\gamma}\alpha\mu_\alpha(b)$. So the moment is infinite. This proves \cref{eq:criterion}.
+
+When $\nuc\to\infty$ the same two arguments, with $\vartheta=1$ and the beta integral $\mathrm B(\alpha,\alpha+2)$ in the first, show that $\mu_\alpha(b)$ and $\nuc(b)^{\alpha+2}$ are within constant factors of each other for large $b$. For $F\sim cD^{-p}$ direct integration gives
+\begin{equation}\label{eq:momentasym}
+\mu_\alpha(b)\sim\frac c{\alpha+1}\log b\ \ (p=\alpha+1),\qquad
+\mu_\alpha(b)\sim\frac{p\,c^{(\alpha+1)/p}}{(\alpha+1)(p-\alpha-1)}\,b^{(p-\alpha-1)/p}\ \ (p>\alpha+1),
+\end{equation}
+and a finite limit if $p<\alpha+1$. Parts (i) and (iii) of \cref{thm:stages} follow.
+
+\subsection{The sharp constant at the critical exponent}
+Let $p=\alpha+1$, so $\nu=\nuc(b)\to\infty$ and $T\to0$. Let $\gamma_\pm(T)\to\gamma$ be constants with $\gamma_-t^{\alpha-1}\le h(t)\le\gamma_+t^{\alpha-1}$ on $(0,T)$. \Cref{prop:general-contact} gives at once
+\begin{equation}\label{eq:sharp-low}
+\mu_\alpha(b)\ge\frac{\alpha}{(\alpha+2)\gamma_+(T)}\,\nu^{\alpha+2}.
+\end{equation}
+For the opposite inequality we bound $J$ below by nearly $\frac\gamma\alpha D_s^\alpha u_s$ while the body is fast, and show that the slow final part contributes little.
+
+\emph{Fast part.} Since $F(y)\le C'y^{-\alpha-1}$ and $\int_D^\infty(y-D)^{\alpha-1}y^{-\alpha-1}\dd y=1/(\alpha D)$, \cref{eq:local} gives, for a constant $H$ and every $0<\epsilon<1$,
+\[
+u(D)^{\alpha+2}-u(\epsilon D)^{\alpha+2}\le H\log(1/\epsilon).
+\]
+Fix $\epsilon$, take $U$ with $U^{\alpha+2}>H\log(1/\epsilon)$ and put $\rho=(1-H\log(1/\epsilon)/U^{\alpha+2})^{1/(\alpha+2)}$. If $u_s\ge U$, then $u\ge\rho u_s$ until the gap has shrunk to $\epsilon D_s$, which takes a time at least $(1-\epsilon)D_s/u_s$. Restricting $J$ to that time gives
+\[
+J(s)\ge\frac{\gamma_-(T)}\alpha\,\rho^{\alpha+1}(1-\epsilon)^\alpha\,D_s^\alpha u_s .
+\]
+
+\emph{Slow part.} Let $s_U$ be the time when $u=U$. Dropping the command issued before $s_U$ only lowers the acceleration, so the argument leading to \cref{eq:J}, started at $s_U$, together with \cref{eq:chord} gives
+\[
+\frac{U^{\alpha+2}}{\alpha+2}\ge\int_{s_U}^Tf_b(D_s)J(s)\dd s\ge\gamma_-(T)\,\mathrm B(\alpha,\alpha+2)\int_{s_U}^Tf_b(D_s)D_s^\alpha u_s\dd s .
+\]
+So the slow part of $\mu_\alpha(b)$ is bounded as $b\to\infty$, for fixed $U$.
+
+Together, $\nu^{\alpha+2}/(\alpha+2)\ge\frac{\gamma_-}\alpha\rho^{\alpha+1}(1-\epsilon)^\alpha(\mu_\alpha(b)-C_U)$. Let $b\to\infty$, then $U\to\infty$ (so $\rho\to1$), then $\epsilon\to0$. With \cref{eq:sharp-low}, $\mu_\alpha(b)\sim\alpha\nu^{\alpha+2}/((\alpha+2)\gamma)$, and \cref{eq:momentasym} gives \cref{thm:stages}(ii).\qed
+
+\section{The two safety certificates}\label{app:moments}
+This appendix proves \cref{prop:safe}. Let $f_b$ be a family of commands, either clipped force laws as in \cref{sec:stages} or the ramp $b(1-D)$ (continued by $b$ below the wall). For both, \cref{app:stages} gives a unique continuous grazing speed $\nuc(b)$ for each $b$. The ramp needs no change, since clipping was used only for strict monotonicity in $b$. Suppose that at grazing $\mu\le\Upsilon(\nuc)$ with $\Upsilon$ strictly increasing. If $\mu>\Upsilon(\nu)$ at some speed $\nu$, then $\nu<\nuc$ and the encounter is safe. So it is enough to prove, at grazing,
+\begin{equation}\label{eq:grazing-moments}
+\mu_1\le\tfrac12\tau_1\nu^3+\tfrac12\nu^2,\qquad \mu_2\le\tfrac98\sigma_2\nu^4+\tfrac56\sigma_1\nu^3+\tfrac12\nu^2,\qquad \sigma_1=\tau_1+\tau_2,\ \ \sigma_2=\tau_1\tau_2 .
+\end{equation}
+On a grazing approach view $u$ and $a$ as functions of the gap. Then $uu_D=a$, $u(1)=\nu$, $u(0)=0$, and $a$ increases as $D$ decreases, so
+\begin{equation}\label{eq:Da}
+Da(D)\le\int_0^Da=\tfrac12u(D)^2 .
+\end{equation}
+
+\emph{One stage.} $f_b=a-\tau_1ua_D$. Multiply by $D$ and integrate by parts. The boundary term $Dua$ vanishes at $D=1$, where $a=0$, and at $D=0$. With $a\dd D=u\dd u$,
+\[
+\mu_1=\int_0^1Da\dd D+\tau_1\int_0^1ua\dd D+\tau_1\int_0^1\frac{Da^2}u\dd D
+=\int_0^1Da\dd D+\frac{\tau_1\nu^3}3+\tau_1\int_0^\nu Da\dd u .
+\]
+By \cref{eq:Da} the last integral is at most $\nu^3/6$, and $\int_0^1Da\dd D\le\int_0^1a\dd D=\nu^2/2$.
+
+\emph{Two stages.} Eliminating $z$ gives $f_b=a+\sigma_1\dot a+\sigma_2\ddot a$, with $\dot a=-ua_D$ and $\ddot a=aa_D+u^2a_{DD}$. Multiply by $D^2$ and integrate by parts. At $D=1$ both $a$ and $a_D=-\dot a/u$ vanish, because both stages start at zero. At $D=0$, $a$ is finite, $u=O(\sqrt D)$ and $a_D=-\dot a/u=O(D^{-1/2})$, so all boundary terms vanish. The result is
+\begin{equation}\label{eq:mu2}
+\mu_2=\sigma_2\Bigl[\frac{\nu^4}2+5\int_0^1Da^2\dd D\Bigr]+\sigma_1\Bigl[2\int_0^1Dua\dd D+\int_0^1\frac{D^2a^2}u\dd D\Bigr]+\int_0^1D^2a\dd D .
+\end{equation}
+By \cref{eq:Da}, $a\dd D=u\dd u$ and $D\le1$, the four integrals are at most $\nu^4/8$, $\nu^3/3$, $\nu^3/6$ and $\nu^2/2$ in order of appearance. This gives \cref{eq:grazing-moments}. If $\tau_2=0$, the same computation starts from $f_b=a+\tau_1\dot a$, and the terms with $\sigma_2$ are absent.\qed
+
+\section{Proof of Theorem \ref{thm:curve}}\label{app:curve}
+The plan is as follows. The limiting orbit far from the wall is the fixed point of a contraction that is uniform in $S$ (\cref{app:tail}). Finite orbits are close to it, uniformly in $k$ and $S$ (\cref{app:defect}). Closeness then propagates to the turn (\cref{app:propagate}). Finally, comparison gives the thresholds (\cref{app:thresholds}).
+
+Write $f_k=f_{k,0}$, $g_S=g_{0,S}$, that is $g_S(t)=1-e^{-t/S}$ for $S>0$, and $g_0=1$. For $S=0$ put $g_{\eta,0}(t)=e^{-\eta t}$.
+
+\subsection{The incoming orbit}\label{app:tail}
+Fix $R\ge16$ and let $X_R$ be the complete metric space of continuous $w:[R,\infty)\to[\frac12,1]$ with the sup norm. For $w\in X_R$ let
+\[
+\cA_{k,S}[w](x)=\int_x^\infty g_S(\tau_w(x,y))\frac{f_k(y)}{w(y)}\dd y,\qquad
+\cT_{k,S}[w](x)=\Bigl(1-2\int_x^\infty\cA_{k,S}[w](y)\dd y\Bigr)^{1/2}.
+\]
+As $g_S\le1$ and $f_k(y)\le y^{-3}$, $0\le\cA[w]\le x^{-2}$ and $\cT[w]^2\ge1-2/x\ge\frac78$. So $\cT$ maps $X_R$ to itself. If $\|w_1-w_2\|=\epsilon$, the two elapsed times differ by at most $4\epsilon(y-x)$, and both are at least $y-x$. For $S>0$, $0\le g_S'(t)=S^{-1}e^{-t/S}\le1/(et)$, so the two values of $g_S$ differ by at most $4\epsilon/e$. This bound does not involve $S$, and for $S=0$ the difference is zero. Hence
+\begin{equation}\label{eq:lip}
+|\cA[w_1]-\cA[w_2]|\le\Bigl(4+\frac8e\Bigr)\frac{\epsilon}{2x^2},\qquad
+\|\cT[w_1]-\cT[w_2]\|\le c_R\,\epsilon,\quad c_R=\frac{4+8/e}R<\frac12 .
+\end{equation}
+The fixed point $v$, with $A=\cA[v]$ and $Z(x)=\int_x^\infty f_k/v$, solves the limiting equations with the required behaviour at infinity. Conversely, let an orbit have that behaviour. Far out $v\in[\frac12,1]$. The homogeneous part of the stable second stage vanishes, because $A$ is bounded in the infinite past, and $Z\to0$. So the orbit satisfies the integral equations and is the fixed point on some $[R',\infty)$; uniqueness for the differential equation does the rest. This proves (a). The orbit satisfies
+\begin{equation}\label{eq:tailbounds}
+0\le A\le Z\le x^{-2},\qquad 1-2/x\le v^2\le1\qquad(x\ge16).
+\end{equation}
+
+\subsection{Finite orbits are close to it}\label{app:defect}
+Extend a finite orbit to $x>1/\delta$ by free motion, $v=1$, $Z=A=0$. The bounds just used, applied up to the first gap where $v=\frac12$, show that $w:=v_{\delta,\eta}$ lies in $X_R$, and it satisfies the fixed-point equation with $f_{k,\delta}$ and $g_{\eta,S}$ in place of $f_k$ and $g_S$. Now
+\[
+0\le f_k-f_{k,\delta}\le\min\{\delta y^{-2},y^{-3}\},\qquad0\le g_S(t)-g_{\eta,S}(t)\le\min\{\eta t,1\}.
+\]
+Elapsed times are at most $2y$. Comparing the two maps at the same $w$, with $\omega_R(\epsilon)=\int_R^\infty y^{-2}\min\{\epsilon y,1\}\dd y$, we get $\|\cT_{k,S}[w]-w\|\le4\omega_R(\delta)+4\omega_R(2\eta)$. By the contraction,
+\begin{equation}\label{eq:tailerror}
+\sup_{x\ge R}|v_{\delta,\eta}-v|\le\frac{4\omega_R(\delta)+4\omega_R(2\eta)}{1-c_R}\longrightarrow0\quad\text{as }\delta,\eta\to0,
+\end{equation}
+uniformly in $k>0$ and $S\ge0$. The same splitting gives uniform convergence of $Z$ and $A$ at $x=R$.
+
+The limiting orbit on $[R,\infty)$ also depends continuously on $S\ge0$, including at $S=0$. Indeed, for fixed $w$ and $S_1<S_2$, changing to elapsed time and using that the command was never larger in the past than now,
+\[
+0\le\cA_{k,S_1}[w](x)-\cA_{k,S_2}[w](x)\le f_k(x)\int_0^\infty(g_{S_1}-g_{S_2})\dd t=f_k(x)(S_2-S_1).
+\]
+Finally, if $R\ge k_-^{-1/3}$ the orbit on $[R,\infty)$ is the same for all $k\ge k_-$.
+
+\subsection{From the section to the turn}\label{app:propagate}
+Let $C(k,S)$ and $C_{\delta,\eta}(k,S)$ be the turning gaps. Fix $0<k_-<k_+$ and $\Sigma$, and take $R\ge\max\{16,k_-^{-1/3}\}$. At $x=R$ the limiting orbit has $A(R)\ge a_0>0$ with $a_0$ independent of $k\in[k_-,k_+]$ and $S\in[0,\Sigma]$: bound the integral for $\cA$ below by its part over $[\frac32R,2R]$, where the elapsed time is at least $R/2$. For small $\delta,\eta$ the finite orbits have $A(R)\ge a_0/2$. As $A$ is nondecreasing on the approach, all these orbits turn within time $T_*=2/a_0$ of passing $x=R$. After a turn $A\ge0$ keeps $v\le0$, so the turning gap is the minimum of $x$ over $[0,T_*]$, and turning gaps differ by at most $\sup_{[0,T_*]}|\Delta x|$.
+
+Compare a finite and the limiting orbit with the same $k,S$, with time measured from the passage of $x=R$. The limiting command $f_k$ has Lipschitz constant $3k_+^{4/3}$ and $\|f_{k,\delta}-f_k\|_\infty\to0$ uniformly for $k\in[k_-,k_+]$, so
+\[
+|\Delta Z(t)|\le|\Delta Z(0)|+t\,\|f_{k,\delta}-f_k\|_\infty+3k_+^{4/3}\int_0^t|\Delta x|+\eta\int_0^tZ_{\delta,\eta}.
+\]
+Because $A$ is obtained from $Z$ by averaging with the positive unit-mass kernel $S^{-1}e^{-t/S}$, with weight $e^{-t/S}$ on the initial value, $|\Delta A(t)|\le|\Delta A(0)|+\sup_{[0,t]}|\Delta Z|$ for every $S\ge0$; no factor $1/S$ appears. Two integrations and Gronwall's inequality give $\sup_{[0,T_*]}|\Delta x|\to0$. Hence
+\begin{equation}\label{eq:Cconv}
+C_{\delta,\eta}(k,S)\to C(k,S)\quad\text{uniformly on }[k_-,k_+]\times[0,\Sigma].
+\end{equation}
+The function $C$ is continuous there. For $S>0$ this is continuous dependence for differential equations, with \cref{app:defect} for the initial state. At $S=0$ use in addition $0\le Z-A\le Sk$ on $[0,T_*]$: the difference $E=Z-A$ satisfies $E'=f-E/S$ and $E\le Sf(R)$ at the section.
+
+\subsection{Thresholds}\label{app:thresholds}
+\emph{Order.} The finite encounter meets the hypotheses of \cref{lem:compare}, after extension by free motion to any larger starting gap. The command $f_{k,\delta}$ increases with $k$ and decreases with $\delta$. The step response $\int_0^tg_{\eta,S}$ decreases with $\eta$, and with $S$, because it is the response $\int_0^te^{-\eta r}\dd r$ averaged by the positive kernel $S^{-1}e^{-t/S}$, whose own step response $1-e^{-t/S}$ decreases with $S$. Hence $C_{\delta,\eta}(k,S)$ is nondecreasing in $k$ and nonincreasing in $\delta$, $\eta$ and $S$. By \cref{eq:Cconv} the monotonicity in $k$ and $S$ passes to $C$, and $C_{\delta,\eta}\le C$.
+
+\emph{Existence of a grazing cap.} By \cref{cor:lower}(a), caps below $8/729$ lead to contact for all $S,\delta,\eta$. Now let $S\le\Sigma$ and suppose that contact occurs, or grazing, for arbitrarily large $k$. Start from $x=R_0$ with $R_0=\min\{16,1/\delta\}$, where $v\ge\frac12$ by \cref{eq:tailbounds} (which holds for finite orbits too), and drop earlier commands. By concavity the time from there to the wall is at most $2R_0/v(R_0)\le64$. On $[0,64]$, $g_{\eta,S}(t)\ge c_1t$ with $c_1>0$ depending only on $\Sigma$ and an upper bound for $\eta$, since with $\bar S=\max\{1,\Sigma\}$
+\[
+g_{\eta,S}(t)\ge e^{-\eta t}(1-e^{-t/S})\ge e^{-\eta t}(1-e^{-t/\bar S})\ge e^{-\eta t}e^{-t/\bar S}\,t/\bar S .
+\]
+(At $S=0$ read $1$ for $1-e^{-t/S}$.) The argument of \cref{eq:J} with $\alpha=2$, for an encounter that reaches the wall at time $T$ with any speed $\ge0$, uses only the chord bound $v(s+t)\ge v(s)(1-t/(T-s))$ and $x(s)\le v(s)(T-s)$. It gives
+\begin{equation}\label{eq:chordbound}
+\frac14\ge\int v^3A\dd t\ge c_1\,\mathrm B(2,4)\int_0^{R_0}x^2f_{k,\delta}(x)\dd x=\frac{c_1}{20}\int_0^{R_0}x^2f_{k,\delta}(x)\dd x .
+\end{equation}
+The last integral tends to infinity with $k$, a contradiction. So $C$ and $C_{\delta,\eta}$ are positive for large $k$ and negative for small $k$, and a grazing cap exists by continuity.
+
+\emph{Uniqueness and strict monotonicity.} Let $k_1<k_2$. The two orbits coincide until the first clips, at a gap $x_1>0$. If orbit $1$ grazes, then just below $x_1$ the last inequality in \cref{eq:chain} is strict, so $v_1^2-v_2^2$ becomes positive, does not decrease afterwards, and forces orbit 2 to turn before the wall. If orbit 2 grazes, the same gap leaves orbit 1 with positive speed at the wall. Hence at most one cap grazes, and the classification follows. Likewise, if $S_1<S_2$ the step responses are strictly ordered for $t>0$, the second inequality in \cref{eq:chain} is strict once the command is not constant, and a cap that grazes at $S_1$ leads to contact at $S_2$. So $\kc$ and $\kcf$ increase strictly with $S$. For the limiting orbit, \cref{lem:compare} and the persistence of the gap $v_1^2-v_2^2$ are obtained by letting $\delta\to0$ with $\eta=0$. The strict inequalities are then applied to the limiting orbits themselves, whose accelerations have the representations \cref{eq:tworeps} with $x_0=\infty$; the boundary term at infinity vanishes, since $f_k(y)=O(y^{-3})$ and $G(\tau)=O(y)$.
+
+\emph{Continuity and convergence.} On $[0,\Sigma]$ the values of $\kc$ lie in a compact subinterval of $(0,\infty)$. Continuity of $C$ and uniqueness of the root make $\kc$ continuous. For small $\epsilon>0$, $C(\kc(S)-\epsilon,S)<0<C(\kc(S)+\epsilon,S)$ with both sides bounded away from zero on $[0,\Sigma]$, by compactness. By \cref{eq:Cconv} the finite root lies within $\epsilon$ of $\kc(S)$ for small $\delta,\eta$. It is not smaller than $\kc(S)$, because $C_{\delta,\eta}\le C$. This proves \cref{eq:onesided}.
+
+\emph{The bound $\kc(0)\le\frac1{27}$.} At $S=0$ we have $A=Z$ and $f_k=-vZ_x$. At grazing, integrating by parts as in \cref{app:moments},
+\[
+\tfrac32k^{1/3}=\int_0^\infty xf_k\dd x=\int_0^\infty vZ\dd x+\int_0^\infty\frac{xZ^2}v\dd x=\frac13+\int_0^1xZ\dd v\le\frac13+\frac16=\frac12,
+\]
+since $xZ\le\int_0^xZ=\frac12v^2$. The boundary term $xvZ$ vanishes at infinity by \cref{eq:tailbounds}.\qed
+
+\section{Proof of the price law}\label{app:price}
+This appendix proves \cref{thm:price}. The lower bound in (a) is \cref{cor:lower}(b). The rest comes from the balance \cref{eq:balance}. Throughout, the encounter grazes, $k=\kcf(S)$, and $x_c$ is the gap at which the command clips: $k=x_c^{-3}(1-\delta x_c)$. Subscripts $M$ and $c$ denote values at $x=M$ and $x=x_c$; $\lambda=-\log x$.
+
+\subsection{Preparation}
+\emph{The system.} On the approach $\frac{\mathrm d}{\mathrm d\lambda}=\frac xv\frac{\mathrm d}{\mathrm d\theta}$. Differentiating \cref{eq:PQ} gives \cref{eq:PQs} for $x_c\le x\le1/\delta$. Adding $-2$ times the first equation and $-4$ times the second to the third gives
+\[
+\frac{\mathrm d}{\mathrm d\lambda}(s-2P-4Q)=-2+\frac{2PQ+8Q^2}s+x\Bigl(2\delta+\frac{2\eta P}v+\frac{4Q}{Sv}\Bigr),
+\]
+and $\frac{Q}{s}=-\frac14\frac{\mathrm d\log s}{\mathrm d\lambda}$ turns this into \cref{eq:balance}.
+
+\emph{Bounds on $P$ and $Q$.} As $v(y)\ge v(x)$ for $y\ge x$, $P=x^2v(x)Z\le x^2\int_x^\infty y^{-3}\dd y=\frac12$. By the proof of \cref{thm:contact}, $Q=Sxv^2A\le x\int_x^\infty(y-x)y^{-3}\dd y=\frac12$. Both are nonnegative.
+
+\emph{Start at $x=M$.} By \cref{eq:g}, for $x\ge M$, $v^2A\le c_M\int_x^\infty y^{-3}\dd y$ with $c_M=1$ if $M=S$ and $c_M=1/(\eta S)$ if $M=1/\eta$. If $M=1/\delta$ the encounter starts there. Integrating $4v^2A$ over $x\ge M$ gives $1-v_M^4\le2c_M/M=2/S$ in the first two cases and $0$ in the third, so
+\begin{equation}\label{eq:startM}
+S-2\le s_M\le S,\qquad v_M\ge(3/4)^{1/4}>0.93\quad(S\ge8).
+\end{equation}
+By concavity the time from $x=M$ to the wall is at most $2M/v_M$.
+
+\emph{The forcing term.} Since $x\dd\lambda=-\mathrm dx$ and $\mathrm dx/v$ is elapsed time,
+\begin{equation}\label{eq:forcing}
+0\le\int x\Bigl(2\delta+\frac{2\eta P}v+\frac{4Q}{Sv}\Bigr)\dd\lambda\le2\delta M+\Bigl(\eta+\frac2S\Bigr)\frac{2M}{v_M}\le2+\frac6{v_M}<8.46
+\end{equation}
+over $x_c\le x\le M$, because $\delta$, $\eta$ and $1/S$ are at most $1/M$.
+
+\emph{State at clipping.} Below $x_c$ the command is the constant $k$. First, $s_c\le6$:
+\begin{equation}\label{eq:scup}
+v_c^4=4\int_0^{x_c}v^2A\dd x\le\frac4S\,x_c\int_0^\infty y\min\{k,y^{-3}\}\dd y=\frac{6x_ck^{1/3}}S\le\frac6S .
+\end{equation}
+Secondly, $s_c$ is bounded below if $x_c\le M$ and $\delta x_c\le\frac12$. Drop the commands issued before clipping. With $m=\max\{\eta,1/S\}\le1/M$, \cref{eq:g} gives $g_{\eta,S}(t)\ge(t/S)e^{-mt}$, and $mt\le2/v_M<2.16$ up to the wall. As in \cref{eq:chordbound},
+\begin{equation}\label{eq:scdown}
+\frac{v_c^4}4\ge\frac{e^{-2.16}}{20S}\int_0^{x_c}x^2k\dd x=\frac{e^{-2.16}(1-\delta x_c)}{60S}\ge\frac{e^{-2.16}}{120S},\qquad\text{so}\quad s_c\ge\frac{e^{-2.16}}{30}=:s_* .
+\end{equation}
+
+\subsection{Upper bound in (a)}
+Let $S\ge8$. If $x_c>M$, then $k\le x_c^{-3}<M^{-3}$. If $\delta x_c>\frac12$, then $k\le\frac12x_c^{-3}<4\delta^3\le4M^{-3}$. In both cases the bound holds trivially. Otherwise integrate \cref{eq:balance} from $x=M$ to $x_c$. As $\log s$ decreases and $\frac P2+2Q\le\frac54$,
+\begin{align*}
+2(\lambda_c+\log M)&\le(s-2P-4Q)_M-(s-2P-4Q)_c+\frac54\log\frac{s_M}{s_c}+8.46\\
+&\le S+3+\tfrac54\log S+\tfrac54\log(1/s_*)+8.46 .
+\end{align*}
+Here $\log(1/s_*)=2.16+\log30<5.57$. Hence $\lambda_c\le\frac S2+\frac58\log S-\log M+9.22$. As $\log k\le3\lambda_c$ and $3\times9.22<28$, (a) is proved.
+
+\subsection{Lower bound in (b)}
+By (a), for $S\ge16$ we have $\log k\ge24-3\log16-7>8$. (The function $\frac32S-3\log S$ increases for $S\ge2$, and $M\le S$.) So $x_c<\frac12\le M$ and $\delta x_c\le\frac12$, and all estimates above apply. Put $\bar p=\frac12-P\ge0$ and $\bar q=\frac12-Q\ge0$. Integrating \cref{eq:balance} and dropping the nonnegative forcing term,
+\begin{equation}\label{eq:lowerstart}
+2(\lambda_c+\log M)\ge S-2-3-6+\frac54\log\frac{S-2}6-\int\Bigl(\frac{\bar p}2+2\bar q\Bigr)\frac{4Q}s\dd\lambda .
+\end{equation}
+It remains to bound the last integral by an absolute constant. It is at most $\int(\bar p+4\bar q)s^{-1}\dd\lambda$, as $Q\le\frac12$. From \cref{eq:PQs},
+\[
+\bar p'=-2\bar p+\delta x+\frac{\eta xP}v+\frac{PQ}s,\qquad \bar q'=-\bar q+\bar p+\frac{xQ}{Sv}+\frac{2Q^2}s,\qquad\Bigl(\frac1s\Bigr)'=\frac{4Q}{s^2}.
+\]
+Integrate $(\bar p/s)'$ and $(\bar q/s)'$ from $x=M$ to $x_c$ and drop the nonnegative terms at $x_c$:
+\begin{align}
+2\int\frac{\bar p}s\dd\lambda&\le\frac{\bar p_M}{s_M}+\int\Bigl(\delta x+\frac{\eta xP}v\Bigr)\frac{\mathrm d\lambda}s+\int(P+4\bar p)\frac{Q}{s^2}\dd\lambda,\label{eq:pint}\\
+\int\frac{\bar q}s\dd\lambda&\le\frac{\bar q_M}{s_M}+\int\frac{\bar p}s\dd\lambda+\int\frac{xQ}{Sv}\,\frac{\mathrm d\lambda}s+\int(2Q+4\bar q)\frac{Q}{s^2}\dd\lambda .\label{eq:qint}
+\end{align}
+Since $s\ge s_c\ge s_*$, the terms with $x$ are at most $8.46/s_*$ by \cref{eq:forcing}. Since $\int\frac Q{s^2}\dd\lambda=\frac14\bigl(\frac1{s_c}-\frac1{s_M}\bigr)$ and the brackets are at most $3$, the last terms are at most $\frac3{4s_*}$. So both integrals are bounded by absolute constants, and $\lambda_c\ge\frac S2+\frac58\log S-\log M-C$. Finally $\log k=3\lambda_c+\log(1-\delta x_c)\ge3\lambda_c-\log2$. This proves (b) for $S\ge16$. For $1\le S\le16$ the comparison function in \cref{eq:price} is bounded, and $\frac8{729}\le\kcf(S)\le\kcf(16)$ is bounded by \cref{cor:lower}(a), monotonicity and (a).
+
+\subsection{The limit (c)}
+Let $\delta=\eta=0$, so $M=S$, and let $S\to\infty$. The idea is that the orbit between $x=1$ and the wall converges, in the variables $(P,Q,s)$, to a single orbit that does not depend on $S$.
+
+\emph{Step 1: the state at $x=1$.} From \cref{thm:contact} and its proof, $1-v^4=O(S^{-1}\log S)$ on $[1,\infty)$ ($k>1$ for large $S$). By dominated convergence $P\to\int_1^\infty y^{-3}\dd y=\frac12$ and $Q\to\int_1^\infty(y-1)y^{-3}\dd y=\frac12$ at $x=1$. Moreover $s(1)=S-4S\int_1^\infty v^2A\dd x$. Replacing $v$ by $1$ in the integral, including in the elapsed times, changes it by a factor $1+O(S^{-1}\log S)$, because $g_S(t)\le g_S(ct)\le c\,g_S(t)$ for $c\ge1$. With $v=1$ the integral can be evaluated: exchanging the integrals and integrating by parts twice,
+\[
+\int_1^\infty\!\!\int_x^\infty\bigl(1-e^{-(y-x)/S}\bigr)\frac{\mathrm dy}{y^3}\dd x=\frac1{2S}\,e^{1/S}E_1(1/S),\qquad E_1(r)=\int_r^\infty\frac{e^{-y}}y\dd y .
+\]
+Since $E_1(r)=-\log r-\gamma_{\mathrm E}+o(1)$, with $\gamma_{\mathrm E}$ Euler's constant,
+\begin{equation}\label{eq:s1}
+s(1)=S-2\log S+2\gamma_{\mathrm E}+o(1).
+\end{equation}
+
+\emph{Step 2: the balance from $x=1$.} The forcing term in \cref{eq:balance} now integrates to at most $\frac2S\cdot\frac2{v(1)}\to0$. Writing $\frac P2+2Q=\frac54-(\frac{\bar p}2+2\bar q)$ and integrating from $\lambda=0$ to $\lambda_c$,
+\begin{equation}\label{eq:step2}
+2\lambda_c=s(1)-3+\frac54\log s(1)-\Lambda_S+o(1),\quad
+\Lambda_S=\Bigl(s-2P-4Q+\frac54\log s\Bigr)_{c}+\int_0^{\lambda_c}\Bigl(\frac{\bar p}2+2\bar q\Bigr)\frac{4Q}s\dd\lambda .
+\end{equation}
+Since $\log k=3\lambda_c$, (c) follows from \cref{eq:s1} once $\Lambda_S$ is shown to converge. The part of the integral with $s\ge s_0$ is at most $C/s_0+o(1)$, with $C$ absolute: repeat \cref{eq:pint,eq:qint} from $x=1$ to the point where $s=s_0$, with $1/s\le1/s_0$.
+
+\emph{Step 3: the universal orbit.} Consider the autonomous system
+\begin{equation}\label{eq:inner-system}
+P'=1-2P-\frac{PQ}s,\qquad Q'=P-Q-\frac{2Q^2}s,\qquad s'=-4Q .
+\end{equation}
+We claim that, up to a shift of $\lambda$, it has at most one solution defined for all sufficiently negative $\lambda$ with $P,Q\in[0,\frac12]$ and $s\to\infty$ as $\lambda\to-\infty$. For such a solution, integrating the equations for $\bar p,\bar q$ from $-\infty$ gives $0\le\bar p\le\frac1{8s}$ and $0\le\bar q\le\frac5{8s}$, because $s$ was larger in the past. So $Q\ge\frac14$ for large $s$, and $s$ can be used as the independent variable. For two solutions let $\Delta P,\Delta Q$ be the differences at equal $s$. From $\mathrm dP/\mathrm ds=-(2\bar p-PQ/s)/(4Q)$ and $\mathrm dQ/\mathrm ds=-(\bar q-\bar p-2Q^2/s)/(4Q)$, whose numerators are $O(1/s)$,
+\[
+\frac{\mathrm d\,\Delta P}{\mathrm ds}=\frac{2\Delta P}{4Q}+O\Bigl(\frac{|\Delta P|+|\Delta Q|}s\Bigr),\qquad
+\frac{\mathrm d\,\Delta Q}{\mathrm ds}=\frac{\Delta Q-\Delta P}{4Q}+O\Bigl(\frac{|\Delta P|+|\Delta Q|}s\Bigr).
+\]
+Hence $N=2|\Delta P|+|\Delta Q|$ satisfies $N'\ge\bigl(\frac12-\frac Cs\bigr)N$, and $N$ would grow exponentially with $s$ unless it is zero. It is bounded, so $N=0$.
+
+\emph{Step 4: convergence.} Take any sequence $S_n\to\infty$ and fix $s_0\ge10$. Shift $\lambda$ so that $s=s_0$ at $\lambda=0$. In the original variable this point tends to infinity, because $s'\ge-2$ and $s(1)\to\infty$. So the extra term $xQ/(Sv)=xQ/(S^{3/4}s^{1/4})$ in \cref{eq:PQs} tends to zero uniformly on compact $\lambda$-intervals on which $s\ge s_*$. The derivatives are bounded there, and by the Arzel\`a--Ascoli theorem a subsequence converges locally uniformly to a solution of \cref{eq:inner-system} with $P,Q\in[0,\frac12]$. For $s\ge s_0\ge10$, $(s-2P-4Q)'\le-2+\frac5{2s}+o(1)\le-\frac32$, so in the limit $s\to\infty$ as $\lambda\to-\infty$. By Step 3 the limit does not depend on the subsequence; call it $\Gamma$.
+
+The clipping points converge as well. After the shift, $\lambda_c$ stays bounded: in the notation of (b), $\frac14v^4\ge\frac{c}{S}\int x^2f_k\dd x$ from the point where $s=s_0$, with $c>0$ absolute, so the distance in $\lambda$ to clipping is at most $s_0/(4c)$. Any limit point is a point of $\Gamma$ at which clipping produces grazing in the limiting problem, in which the command enters through the integrator kernel $t/S$. (Measuring $v$ in units of $S^{-1/4}$ removes $S$.) The grazing point on $\Gamma$ is unique, as follows. Let $w=s^{1/4}$ be the speed in these units. On $\Gamma$ and after clipping the acceleration is given by both forms of \cref{eq:tworeps} with $x_0=\infty$, $g(t)=t$ and $G(t)=t^2/2$; the integrals converge because $\tau_w(x,y)\le(y-x)/w(x)$ and the command is $O(y^{-3})$. Clip $\Gamma$ at two gaps $x_1>x_2$. The motions agree down to $x_1$. At a short time $t$ later the second command exceeds the first by an amount of order $t$, so the second acceleration is larger by an amount of order $t^3$, while the positions differ only by $O(t^5)$. Hence the second motion is strictly slower just below $x_1$. From there the first-crossing argument of \cref{lem:compare} applies with \cref{eq:chain}, so the difference of the squared speeds does not decrease. If the first motion grazes, the second turns before the wall. Hence the part of $\Lambda_S$ that comes from $s\le s_0$ converges for each fixed $s_0$. With Step 2, $\Lambda_S$ is a Cauchy family and converges to some $\Lambda$. Then \cref{eq:step2,eq:s1} give
+\[
+\log\kc(S)=\tfrac32S-\tfrac98\log S+3\gamma_{\mathrm E}-\tfrac92-\tfrac32\Lambda+o(1).\tag*{\qed}
+\]
+
+\section{The interval certificates}\label{app:cert}
+This appendix explains why the two middle columns of \cref{tab:cert} are rigorous. The program is \texttt{certificates.py} in the accompanying code.
+
+\paragraph{Incoming state.} Let $R=512$. This exceeds $\max\{16,k^{-1/3},2S\}$ in every case. Put $q_R=\sqrt{1-2/R}$. By \cref{eq:tailbounds}, $q_R\le v\le1$ for $x\ge R$, so $\frac1{2R^2}\le Z\le\frac1{2q_RR^2}$ at $x=R$. As in \cref{app:propagate}, $0\le Z-A\le SR^{-3}$. Using these bounds at every $x\ge R$ in $v^2=1-2\int_x^\infty A$,
+\[
+\sqrt{1-\frac1{q_RR}}\le v(R)\le\sqrt{1-\frac1R+\frac S{R^2}} .
+\]
+The \emph{strong} starting state takes the smallest $v$ and the largest $Z$ and $A$; the \emph{weak} one takes the opposite ends, with $A\ge0$.
+
+\paragraph{Comparison with nonzero memory.} Since the starting states carry memory, \cref{lem:compare} does not apply directly. In the variable $y=R-x$, with $r=v^2/2$, the equations (no leakage here) are
+\[
+r_y=-A,\qquad Z_y=\frac f{\sqrt{2r}},\qquad A_y=\frac{Z-A}{S\sqrt{2r}} .
+\]
+The convex set $\{Z\ge A\ge0,\ r>0\}$ is invariant on the approach: where $Z=A$, $(Z-A)_y=f/v\ge0$, and where $A=0$, $A_y\ge0$. On it the system is \emph{cooperative} in the variables $(-r,Z,A)$: the right side for each variable is nondecreasing in the other two. It is here that $Z\ge A$ is needed. By the Kamke--M\"uller comparison theorem, a smaller $r$, larger $Z$ and $A$ and a larger command $f$, as functions of $y$, remain so. At $S=0$ omit $A$. So if the weak start with a command that is everywhere too small turns back at a positive gap, then so does the true orbit; and if the strong start with a command that is everywhere too large reaches the wall with positive speed, then so does the true orbit. The other two outcomes prove nothing, and the program then reports no conclusion.
+
+\paragraph{Staircases.} On a grid $R=x_0>x_1>\cdots$, with ratio about $1023/1024$ ($511/512$ for $S=8$), the command on $[x_{i+1},x_i]$ lies between $\min\{k,x_i^{-3}\}$ and $\min\{k,x_{i+1}^{-3}\}$. These are the weak and the strong staircase. Once $x_i^{-3}\ge k$ the command is exactly $k$. For a constant command $f$ the motion is explicit. With $H_1=S(1-e^{-t/S})$, $H_2=t-H_1$, $H_3=\frac{t^2}2-SH_2$, $H_4=\frac{t^3}6-SH_3$,
+\begin{align*}
+Z&=Z_0+ft, & A&=e^{-t/S}A_0+(1-e^{-t/S})Z_0+fH_2,\\
+v&=v_0-H_1A_0-H_2Z_0-fH_3, & x&=x_0-tv_0+SH_2A_0+H_3Z_0+fH_4 .
+\end{align*}
+
+\paragraph{Arithmetic.} Numbers are intervals whose end points are integers divided by $2^{256}$ ($2^{1024}$ for $S=8$). Every operation is rounded outwards with integer arithmetic. The exponential is enclosed by a Taylor sum with an explicit remainder. Floating-point root finding only \emph{proposes} the time at which a grid point is passed or the body turns. The proposal is accepted when the exact interval flow shows opposite signs at the two ends of a time interval, and it is then tightened by interval Newton steps. Because $v$ decreases in time, and $x$ decreases until the turn, the enclosed event is the first one. The program checks that $v>0$ at every grid point and, for a contact certificate, at the wall.
+
+\printbibliography
+\end{document}
